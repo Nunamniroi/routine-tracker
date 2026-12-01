@@ -1,7 +1,8 @@
 import { useId } from 'react'
 
 // Вогник еволюціонує разом із серією: більше язиків полум'я, яскравіші кольори, іскри. Після 100 днів — без змін.
-const STEPS = [1, 3, 7, 14, 30, 60, 100]
+export const FLAME_STEPS = [1, 3, 7, 14, 30, 60, 100]
+const STEPS = FLAME_STEPS
 
 export function flameStage(days: number) {
   return STEPS.filter(n => days >= n).length // 0..7
@@ -15,17 +16,19 @@ const P = {
   lowR: 'M21.5 28C26 26 27.8 22 26.7 17 25.8 19.3 24.4 20.4 22.8 21 23.4 23.6 22.7 26 21.5 28Z',
   highL: 'M10 17.5C7 14 7.3 9.8 9.8 6.5 9.9 9.6 11 11.6 12.6 12.8Z',
   highR: 'M22 17.5C25 14 24.7 9.8 22.2 6.5 22.1 9.6 21 11.6 19.4 12.8Z',
+  farL: 'M7 24C3.2 21.5 2.4 16.5 4.2 12.5 5 15.3 6.4 16.8 8.4 17.6Z',
+  farR: 'M25 24C28.8 21.5 29.6 16.5 27.8 12.5 27 15.3 25.6 16.8 23.6 17.6Z',
 }
 // [верх, середина, низ] градієнта; колір ядра
 const PAL: [string, string, string, string][] = [
   ['#9AA0AA', '#9AA0AA', '#9AA0AA', '#9AA0AA'], // 0 — ще нема серії
-  ['#FFA552', '#FF7A2F', '#E8571E', '#FFB766'], // 1 — жарина
-  ['#FFB547', '#FF7A22', '#E9501A', '#FFD45A'], // 3
-  ['#FFC23F', '#FF7417', '#E84716', '#FFDC62'], // 7
-  ['#FFCF45', '#FF6E12', '#E33A12', '#FFE680'], // 14
-  ['#FFD84A', '#FF650E', '#DC2C12', '#FFEE9A'], // 30
-  ['#FFE45C', '#FF5C0A', '#D11F14', '#FFF4B8'], // 60
-  ['#FFF07A', '#FF5A08', '#C8121E', '#FFFFFF'], // 100 — вогнище
+  ['#FF9A4A', '#F2672A', '#C94A1E', '#FFB766'], // 1 — жарина
+  ['#FFB547', '#FF7A22', '#E9501A', '#FFD45A'], // 3 — ядро
+  ['#FFBF3F', '#FF7417', '#E84716', '#FFDC62'], // 7 — три язики
+  ['#FFD54A', '#FF7A12', '#E5401A', '#FFE680'], // 14 — п'ять язиків, сяйво
+  ['#FFE04F', '#FF6A0E', '#D8301A', '#FFF1A0'], // 30 — багаття на полінах
+  ['#FFF06A', '#FF8A12', '#E2401A', '#9BE3FF'], // 60 — синє гаряче ядро
+  ['#FFF59A', '#FF9A1A', '#FF3D2E', '#B8ECFF'], // 100 — вогнище з ореолом
 ]
 
 export function Flame({ days, min, max, active = true }: { days: number; min: number; max: number; active?: boolean }) {
@@ -34,8 +37,8 @@ export function Flame({ days, min, max, active = true }: { days: number; min: nu
   const size = Math.round(st === 0 ? min * 0.9 : min + (max - min) * (st - 1) / 6)
   const [top, mid, bot, core] = PAL[active ? st : 0]
   const dim = !active && st > 0
-  const glow = st >= 4 && active ? `drop-shadow(0 0 ${2 + (st - 3) * 2}px rgba(255,${120 - st * 8},30,${0.25 + st * 0.06}))` : undefined
-  const sparks = st >= 5 ? (st >= 7 ? 5 : st >= 6 ? 3 : 2) : 0
+  const glow = st >= 4 && active ? `drop-shadow(0 0 ${2 + (st - 3) * 2}px ${st >= 6 ? 'rgba(255,200,90,' : 'rgba(255,110,30,'}${(0.25 + st * 0.06).toFixed(2)}))` : undefined
+  const sparks = st >= 4 ? [0, 0, 0, 0, 1, 2, 3, 5][st] : 0
   return (
     <span className={'flame s' + st} style={{ width: size, height: size, filter: glow, opacity: dim ? 0.55 : 1 }} title={days >= 1 ? `${days}` : undefined}>
       <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden="true">
@@ -43,20 +46,34 @@ export function Flame({ days, min, max, active = true }: { days: number; min: nu
           <linearGradient id={'g' + id} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor={top} /><stop offset=".55" stopColor={mid} /><stop offset="1" stopColor={bot} />
           </linearGradient>
-          <radialGradient id={'c' + id} cx=".5" cy=".75" r=".6">
-            <stop offset="0" stopColor={st >= 7 ? '#FFFFFF' : core} /><stop offset="1" stopColor={st >= 7 ? '#FFE680' : top} />
+          <radialGradient id={'c' + id} cx=".5" cy=".78" r=".65">
+            <stop offset="0" stopColor={st >= 6 ? '#FFFFFF' : core} /><stop offset={st >= 6 ? '.45' : '1'} stopColor={st >= 6 ? core : top} />{st >= 6 && <stop offset="1" stopColor={top} />}
           </radialGradient>
+          <linearGradient id={'h' + id} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#FFE680" /><stop offset=".5" stopColor="#FF9A3C" stopOpacity=".5" /><stop offset="1" stopColor="#FFE680" />
+          </linearGradient>
         </defs>
+        {st >= 7 && <circle cx="16" cy="16" r="15" fill="none" stroke={`url(#h${id})`} strokeWidth="1.6" className="halo" />}
         {st === 0 ? (
           <path d={P.main} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" style={{ color: 'var(--muted)' }} />
         ) : (
-          <g className="flame-body">
-            {st >= 5 && <><path className="t hl" d={P.highL} fill={`url(#g${id})`} /><path className="t hr" d={P.highR} fill={`url(#g${id})`} /></>}
-            {st >= 3 && <><path className="t ll" d={P.lowL} fill={`url(#g${id})`} /><path className="t lr" d={P.lowR} fill={`url(#g${id})`} /></>}
-            <path className="t m" d={P.main} fill={`url(#g${id})`} />
-            {st >= 2 && <path d={P.core} fill={`url(#c${id})`} opacity={st >= 4 ? 1 : 0.9} />}
-            {st >= 6 && <path d={P.hot} fill="#FFFFFF" opacity={st >= 7 ? 0.95 : 0.7} />}
-          </g>
+          <>
+            {st >= 5 && (
+              <g className="logs">
+                <rect x="5.5" y="25.6" width="21" height="3.6" rx="1.8" fill="#7A3F22" transform="rotate(10 16 27.4)" />
+                <rect x="5.5" y="25.6" width="21" height="3.6" rx="1.8" fill="#9A5530" transform="rotate(-10 16 27.4)" />
+                <circle cx="6.6" cy="25.6" r="1.6" fill="#D9955E" /><circle cx="25.4" cy="25.6" r="1.6" fill="#D9955E" />
+              </g>
+            )}
+            <g className="flame-body" transform={st >= 5 ? 'translate(2.4 -0.6) scale(.85)' : undefined}>
+              {st >= 7 && <><path className="t fl" d={P.farL} fill={`url(#g${id})`} /><path className="t fr" d={P.farR} fill={`url(#g${id})`} /></>}
+              {st >= 4 && <><path className="t hl" d={P.highL} fill={`url(#g${id})`} /><path className="t hr" d={P.highR} fill={`url(#g${id})`} /></>}
+              {st >= 3 && <><path className="t ll" d={P.lowL} fill={`url(#g${id})`} /><path className="t lr" d={P.lowR} fill={`url(#g${id})`} /></>}
+              <path className="t m" d={P.main} fill={`url(#g${id})`} />
+              {st >= 2 && <path d={P.core} fill={`url(#c${id})`} opacity={st >= 4 ? 1 : 0.9} />}
+              {st >= 6 && <path d={P.hot} fill="#FFFFFF" opacity={st >= 7 ? 0.95 : 0.8} />}
+            </g>
+          </>
         )}
         {Array.from({ length: sparks }, (_, i) => {
           const pos = [[25, 6], [7.5, 5], [27.5, 12], [4.5, 11], [20, 1.5]][i]

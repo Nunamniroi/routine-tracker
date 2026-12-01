@@ -333,6 +333,9 @@ html[data-theme="evening"] .sheet, html[data-theme="night"] .sheet { background:
 .flame.s4 .t, .flame.s5 .t, .flame.s6 .t, .flame.s7 .t { animation: lick 2.6s ease-in-out infinite; }
 .flame .t.ll, .flame .t.hr { animation-delay: -.9s !important; }
 .flame .t.lr, .flame .t.hl { animation-delay: -1.7s !important; }
+.flame .t.fl { animation-delay: -.5s !important; } .flame .t.fr { animation-delay: -1.2s !important; }
+.flame .halo { transform-origin: 50% 50%; animation: halo 6s linear infinite; }
+@keyframes halo { to { transform: rotate(360deg) } }
 .flame.s7 .t { animation-duration: 1.6s; }
 @keyframes lick { 0%, 100% { transform: scale(1, 1) skewX(0) } 35% { transform: scale(.96, 1.06) skewX(-3deg) } 70% { transform: scale(1.03, .96) skewX(3deg) } }
 .flame .spark { animation: rise 2.2s ease-out infinite; opacity: 0; }
@@ -347,3 +350,4 @@ html[data-theme="evening"] .sheet, html[data-theme="night"] .sheet { background:
 .card.abst .big-num.d3 { font-size: 33px; }
 .card.abst .big-num.d4 { font-size: 27px; }
 .card.abst .abst-side { min-width: 0; }
+.new-flame { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--fire); margin: -4px 0 4px; }

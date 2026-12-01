@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useStore } from '../lib/store'
 import { achId, nextMilestone, resetAchievements, tierOf, titleOf, trackKey, tracks, type Achievement, type Tier, type Track } from '../lib/achievements'
 import { DAYS, plural } from '../lib/date'
+import { Flame, FLAME_STEPS } from '../ui/Flame'
 import { Icon, Segmented } from '../ui/kit'
 
 const WEEKS: [string, string, string] = ['тиждень', 'тижні', 'тижнів']
@@ -101,6 +102,9 @@ export function Celebration({ a, more, onClose }: { a: Achievement; more: number
       <div className="celebrate-card" onClick={e => e.stopPropagation()}>
         <div className="muted small b">НОВЕ ДОСЯГНЕННЯ</div>
         <div className="celebrate-medal"><Badge n={a.n} unit={a.unit} tier={a.tier} size={120} /></div>
+        {a.unit === 'days' && FLAME_STEPS.includes(a.n) && a.n > 1 && (
+          <div className="new-flame"><Flame days={a.n} min={64} max={64} /><span className="b">Новий вогник!</span></div>
+        )}
         <h2>{a.title}</h2>
         <p className="muted center">{a.scope === 'global' ? 'Загальний стрік' : a.name} — {a.n} {unitWord(a.n, a.unit)}{a.scope === 'abst' ? ' без зриву' : ' поспіль'}</p>
         {more > 0 && <p className="muted small center">і ще {more} {plural(more, ['досягнення', 'досягнення', 'досягнень'])}</p>}
