@@ -52,7 +52,7 @@ export function HabitRow({ h, dateKey, onOpen }: { h: Habit; dateKey: string; on
         {done && <Icon name="check" size={16} color="var(--on-accent)" />}
       </button>
       <button className="hrow-body" onClick={() => { if (!justDragged()) onOpen({ type: 'value', habitId: h.id, key: dateKey }) }}>
-        <div className="hrow-name">{isPr && <Icon name="star" size={15} color="var(--fire)" className="prio-star" />}{h.name}</div>
+        <div className="hrow-name">{h.name}</div>
         <div className={'hrow-meta' + (grace ? ' grace' : '')}>
           {grace ? <Icon name="heart" size={15} color="var(--grace)" /> : <Flame days={st.unit === 'weeks' ? st.count * 7 : st.count} min={18} max={32} active={done} />}
           <span>{meta}</span>

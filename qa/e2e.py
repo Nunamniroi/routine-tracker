@@ -303,7 +303,7 @@ async def main():
             await make_mand('Масаж Живота')
             st = await state(pg)
             ok1 = st.get('mandatoryLog') == [{'from': T, 'habitId': 'h1', 'on': True}]
-            ok2 = await pg.locator('.hrow.mand').count() == 1 and await pg.locator('.hrow.mand').filter(has_text='Масаж Живота').count() == 1
+            ok2 = await pg.locator('.hrow.mand').count() == 1 and await pg.locator('.hrow.mand').filter(has_text='Масаж Живота').count() == 1 and 'inset' in await pg.locator('.hrow.mand').evaluate('e => getComputedStyle(e).boxShadow')
             nudge = await pg.locator('.banner.evening').inner_text() if await pg.locator('.banner.evening').count() else ''
             ok3 = '«Масаж Живота»' in nudge and 'ранков' in nudge and 'вечірн' in nudge
             # обовʼязкова + вечірня, але бракує ранкової «на вибір»

@@ -369,7 +369,8 @@ html[data-theme="evening"] .confirm, html[data-theme="night"] .confirm { backgro
 .confirm-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
 /* ── обовʼязкова справа ── */
-.prio-star { vertical-align: -2px; margin-right: 5px; }
+.hrow.mand { box-shadow: inset 0 0 0 1.5px var(--fire); }
+html[data-theme="morning"] .hrow.mand, html[data-theme="day"] .hrow.mand, html[data-theme="noon"] .hrow.mand { box-shadow: inset 0 0 0 1.5px var(--fire), 0 1px 2px rgba(30, 40, 60, .06), 0 4px 14px rgba(30, 40, 60, .06); }
 .prio-row { margin-top: 4px; }
 .note svg { vertical-align: -2px; }
 
