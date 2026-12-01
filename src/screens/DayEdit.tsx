@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useStore } from '../lib/store'
 import { dayStatus, isPaused } from '../lib/streaks'
 import { cmpKey, fmtDuration, humanDate, weekday } from '../lib/date'
@@ -34,17 +34,25 @@ export function DayEdit({ dateKey, onClose }: { dateKey: string; onClose: () => 
     if (e[h.id]?.done) delete e[h.id]; else e[h.id] = { done: true, value: e[h.id]?.value }
     return { ...d, entries: e }
   })
+  // QA №6: некоректне значення (abc, 0, секунди > 59) раніше мовчки стирало наявне.
+  // Тепер воно не змінює чернетку, а біля поля після «Зберегти день» зʼявляється помилка.
+  const parseVal = (h: Habit, t: string) => h.kind === 'time' ? parseDuration(t) : t.trim() ? Number(t.replace(',', '.')) : null
+  const okVal = (v: number | null): v is number => v != null && Number.isFinite(v) && v > 0
+  const isBad = (h: Habit) => { const t = texts[h.id]; return t != null && t.trim() !== '' && !okVal(parseVal(h, t)) }
+  const [showErr, setShowErr] = useState(false)
   const setVal = (h: Habit, t: string) => {
     setTexts(x => ({ ...x, [h.id]: t }))
-    const v = h.kind === 'time' ? parseDuration(t) : t.trim() ? Number(t.replace(',', '.')) : null
+    const v = parseVal(h, t)
+    if (t.trim() && !okVal(v)) return
     setDraft(d => {
       const e = { ...d.entries }
-      if (v != null && !isNaN(v) && v > 0) e[h.id] = { done: true, value: v }
-      else if (e[h.id]) e[h.id] = { done: e[h.id].done }
+      if (okVal(v)) e[h.id] = { done: true, value: v }
+      else if (e[h.id]) e[h.id] = { done: e[h.id].done } // поле очистили — значення прибираємо, відмітку лишаємо
       return { ...d, entries: e }
     })
   }
   const save = () => {
+    if (habits.some(isBad)) { setShowErr(true); return }
     update(s => {
       s.days[dateKey] = draft
       s.habits.forEach(h => { if (extend(h)) h.createdAt = dateKey })
@@ -55,13 +63,20 @@ export function DayEdit({ dateKey, onClose }: { dateKey: string; onClose: () => 
   const group = (r: 'morning' | 'evening') => habits.filter(h => h.routine === r).map(h => {
     const e = draft.entries[h.id]
     const txt = texts[h.id] ?? (e?.value != null ? (h.kind === 'time' ? fmtDuration(e.value) : String(e.value)) : '')
+    const bad = isBad(h)
+    // для часу з секундами > 59 помилку показує саме поле
+    const err = showErr && bad && !(h.kind === 'time' && parseVal(h, texts[h.id]) == null)
+      ? (h.kind === 'time' ? 'Введи час більший за нуль' : 'Введи число більше нуля') : ''
     return (
-      <div className="mini" key={h.id}>
+      <Fragment key={h.id}>
+      <div className="mini">
         <button className={'check sm' + (e?.done ? ' done' : '')} onClick={() => toggle(h)} aria-label={`${e?.done ? 'Зняти відмітку' : 'Відмітити'}: ${h.name}`} aria-pressed={!!e?.done}>{e?.done && <Icon name="check" size={14} color="var(--on-accent)" />}</button>
         <span className="mini-name">{h.name}{h.schedule.type === 'weekdays' && !h.schedule.days.includes(weekday(dateKey)) && <span className="muted small"> · поза розкладом</span>}</span>
         {h.kind === 'time' && <DurationInput size="sm" value={txt} onChange={t => setVal(h, t)} label={h.name} />}
-        {h.kind === 'number' && <input className="input mini-input" inputMode="decimal" placeholder={h.unit ?? ''} value={txt} onChange={ev => setVal(h, ev.target.value)} />}
+        {h.kind === 'number' && <input className={'input mini-input' + (err ? ' invalid' : '')} inputMode="decimal" placeholder={h.unit ?? ''} value={txt} onChange={ev => setVal(h, ev.target.value)} aria-invalid={!!err} />}
       </div>
+      {err && <div className="field-error" role="alert">{err}</div>}
+      </Fragment>
     )
   })
 

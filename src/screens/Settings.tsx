@@ -183,7 +183,9 @@ export function PauseSheet({ onClose }: { onClose: () => void }) {
   const [from, setFrom] = useState(today)
   const [to, setTo] = useState(addDays(today, 3))
   const n = diffDays(to, from) + 1
-  const valid = n >= 1 && n <= 60
+  // QA №7: пояснюємо, чому не можна, замість «на -333 дні» / «на NaN днів»
+  const dateErr = !from || !to || isNaN(n) ? 'Обери обидві дати' : n < 1 ? 'Дата «По» не може бути раніше за «З»' : n > 60 ? `Пауза — не довше 60 днів, зараз ${n}` : ''
+  const valid = !dateErr
   const list = [...state.pauses].sort((a, b) => cmpKey(b.from, a.from)).slice(0, 5)
   return (
     <Sheet open onClose={onClose} title={<><Icon name="snow" size={22} color="var(--pause)" /> Пауза</>}>
@@ -194,8 +196,9 @@ export function PauseSheet({ onClose }: { onClose: () => void }) {
         <div className="grow"><Label>З</Label><input className="input" type="date" value={from} onChange={e => setFrom(e.target.value)} /></div>
         <div className="grow"><Label>По</Label><input className="input" type="date" value={to} onChange={e => setTo(e.target.value)} /></div>
       </div>
+      {dateErr && <div className="field-error" role="alert">{dateErr}</div>}
       <button className="btn pause-fill" disabled={!valid} onClick={() => { addPause({ from, to, reason: reason ?? 'Інше' }); onClose() }}>
-        Поставити паузу на {n} {plural(n, DAYS)}
+        {valid ? <>Поставити паузу на {n} {plural(n, DAYS)}</> : 'Поставити паузу'}
       </button>
       {list.length > 0 && <>
         <Label>Паузи</Label>
@@ -232,7 +235,7 @@ export function HabitEdit({ habitId, onClose }: { habitId: string | null; onClos
   const nameErr = !h.name.trim() ? 'Введи назву справи' : ''
   const daysErr = h.schedule.type === 'weekdays' && !days.length ? 'Обери хоча б один день' : ''
   // для часу goalVal == null — секунди > 59: помилку вже показує саме поле, тут лише не даємо зберегти
-  const goalErr = h.kind !== 'check' && goalText.trim() && (goalVal == null || isNaN(goalVal) || goalVal <= 0)
+  const goalErr = h.kind !== 'check' && goalText.trim() && (goalVal == null || !Number.isFinite(goalVal) || goalVal <= 0)
     ? (h.kind === 'time' ? 'Ціль має бути більшою за нуль' : 'Ціль — число більше нуля, наприклад 5') : ''
   const valid = !nameErr && !daysErr && !goalErr
   const [initial] = useState(() => JSON.stringify({ h, goalText }))

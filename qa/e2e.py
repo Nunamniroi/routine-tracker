@@ -915,6 +915,48 @@ async def main():
             rec('E-40', 'Подвійний тап «Так, зірвався»: один зрив, сторінка не відкривається; швидке закрити→відкрити — «Назад» закриває сторінку', all(res.values()), res)
         await case('E-40', 'Подвійний тап і «Назад»', e40)
 
+        # E-41 Низько: редагування дня не стирає значення некоректним вводом; пауза пояснює дати; 400 цифр не стає Infinity; graces (QA №6–8)
+        async def e41():
+            res = {}
+            T = tkey()
+            ctx, pg = await new(b, 'today', extra=f"s.days['{T}'] = {{ entries: {{ h8: {{ done: true, value: 3 }}, h0: {{ done: true, value: 300 }} }} }}")
+            ent = lambda st, h: st['days'][T]['entries'].get(h)
+            # №6 редагування дня
+            await pg.locator('.tab', has_text='Статистика').click(); await pg.wait_for_timeout(400)
+            await pg.locator('.cal-cell.today, .cal-cell.full, .cal-cell.partial').last.click(); await pg.wait_for_timeout(500)
+            walk = pg.locator('.mini').filter(has_text='Прогулянка').locator('input')
+            await walk.fill('abc'); await pg.get_by_role('button', name='Зберегти день').click(); await pg.wait_for_timeout(400)
+            res['№6 abc: помилка, екран відкритий, 3 км на місці'] = (await pg.locator('.field-error', has_text='Введи число більше нуля').count() == 1
+                and await pg.get_by_role('button', name='Зберегти день').count() == 1 and ent(await state(pg), 'h8') == {'done': True, 'value': 3})
+            await pg.locator('.mini').filter(has_text='Холодний душ').locator('input[aria-label$="секунди"]').fill('75')
+            await walk.fill('4,5'); await pg.get_by_role('button', name='Зберегти день').click(); await pg.wait_for_timeout(400)
+            res['№6 секунди 75: не зберігається, 5:00 на місці'] = await pg.get_by_role('button', name='Зберегти день').count() == 1 and ent(await state(pg), 'h0') == {'done': True, 'value': 300}
+            await pg.locator('.mini').filter(has_text='Холодний душ').locator('input[aria-label$="секунди"]').fill('30')
+            await pg.get_by_role('button', name='Зберегти день').click(); await pg.wait_for_timeout(500)
+            st = await state(pg)
+            res['№6 після виправлення: 4.5 км і 5:30'] = ent(st, 'h8') == {'done': True, 'value': 4.5} and ent(st, 'h0') == {'done': True, 'value': 330}
+            # №8 400 цифр у шторці значення
+            await pg.locator('.tab', has_text='Сьогодні').click(); await pg.wait_for_timeout(400); await expand(pg)
+            await pg.locator('.hrow').filter(has_text='Прогулянка').locator('.pill').click(); await pg.wait_for_timeout(400)
+            await pg.locator('.sheet input').first.fill('9' * 400); await pg.get_by_role('button', name='Зберегти', exact=True).click(); await pg.wait_for_timeout(400)
+            res['№8 400 цифр: помилка, значення 4.5 не змінилось'] = await pg.locator('.sheet .field-error').count() >= 1 and ent(await state(pg), 'h8')['value'] == 4.5
+            await ctx.close()
+            # №7 пауза
+            ctx, pg = await new(b, 'today')
+            await pg.locator('.page-head .icon-btn').first.click(); await pg.wait_for_timeout(400)
+            await pg.get_by_text('Пауза', exact=True).first.click(); await pg.wait_for_timeout(400)
+            d = pg.locator('.sheet input[type=date]'); btn = pg.locator('.btn.pause-fill')
+            async def chk(v):
+                await d.nth(1).fill(v); await pg.wait_for_timeout(200)
+                return (await pg.locator('.sheet .field-error').all_inner_texts(), await btn.inner_text(), await btn.is_disabled())
+            r1 = await chk('2026-01-01'); r2 = await chk(''); r3 = await chk(addays(T, 90))
+            r4 = await chk(addays(T, 2))
+            res['№7 пояснення замість -333 / NaN / >60'] = (r1 == (['Дата «По» не може бути раніше за «З»'], 'Поставити паузу', True) and r2 == (['Обери обидві дати'], 'Поставити паузу', True)
+                and r3[0] == ['Пауза — не довше 60 днів, зараз 91'] and r3[2] and r4 == ([], 'Поставити паузу на 3 дні', False))
+            await ctx.close()
+            rec('E-41', 'Редагування дня не стирає значення некоректним вводом; пауза пояснює дати; 400 цифр — помилка, а не Infinity', all(res.values()), [res, r1, r2, r3, r4])
+        await case('E-41', 'Низько №6–8', e41)
+
         await b.close()
 
 asyncio.run(main())

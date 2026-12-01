@@ -308,7 +308,8 @@ export function globalStreak(state: State, today: string): GlobalStreak {
     if (st === 'full') { count++; partials = 0; continue }
     if (st === 'partial') {
       partials++
-      if (partials >= 2 || !rulesOf(state).grace) break
+      // QA №10: другий неповний поспіль рве серію — попередній неповний уже не в ній
+      if (partials >= 2 || !rulesOf(state).grace) { if (partials >= 2) graces--; break }
       graces++
       continue
     }

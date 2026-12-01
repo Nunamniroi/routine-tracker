@@ -19,7 +19,7 @@ export function ValueSheet({ habitId, dateKey, onClose, onOpen }: { habitId: str
   const st = habitStreak(state, h, today)
   const best = bestValue(state, h.id)
   const parsed = h.kind === 'time' ? parseDuration(text) : text.trim() ? Number(text.replace(',', '.')) : null
-  const valid = parsed != null && !isNaN(parsed) && parsed > 0
+  const valid = parsed != null && Number.isFinite(parsed) && parsed > 0 // QA №8: 400 цифр = Infinity — не число
 
   const save = () => { if (!valid) { setShowErr(true); return } setEntry(dateKey, h.id, { done: true, value: parsed! }); onClose() }
   const err = showErr && !valid ? (h.kind === 'time' ? 'Введи час більший за нуль' : 'Введи число більше нуля') : ''

@@ -112,6 +112,13 @@ describe('загальний стрік', () => {
     expect(g.count).toBe(2)
     expect(g.graces).toBe(1)
   })
+  it('QA №10: неповний день з уже перерваної серії не рахується в пощадах', () => {
+    const s = mkState([m, e]); s.habits.forEach(h => (h.createdAt = addDays(T, -6)))
+    done(s, 'm', 1, 2, 3, 4, 5, 6); done(s, 'e', 1, 3, 4) // −6 і −5 неповні (обрив), −4 −3 повні, −2 неповний, −1 повний
+    const g = globalStreak(s, T)
+    expect(g.count).toBe(3)
+    expect(g.graces).toBe(1) // лише −2; −5 належить до перерваної серії
+  })
   it('два неповні поспіль — обнулення', () => {
     const s = mkState([m, e]); s.habits.forEach(h => (h.createdAt = addDays(T, -4)))
     done(s, 'm', 1, 2, 3, 4); done(s, 'e', 1, 4) // -2 і -3 неповні
