@@ -413,6 +413,58 @@ async def main():
             rec('E-23', 'Кнопка «Додати справу» читабельна в усіх 5 темах (контраст ≥ 4.5)', all(isinstance(r, float) and r >= 4.5 for r in ratios.values()), ratios)
         await case('E-23', 'Контраст кнопки', e23)
 
+        # E-24 Другорядні кнопки читаються: «Скасувати»/«Скинути»/«Зберегти» (неактивна)/«Архівувати справу» — контраст ≥ 4.5 у всіх темах
+        async def e24():
+            import re
+            def parse(c):
+                v = [float(x) for x in re.findall(r'[\d.]+', c.replace('srgb', ''))]
+                if c.startswith('color('): v = [x * 255 for x in v[:3]] + v[3:]
+                return v[:3], (v[3] if len(v) > 3 else 1.0)
+            def lum(rgb):
+                x = [c / 255 for c in rgb]; x = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in x]
+                return 0.2126 * x[0] + 0.7152 * x[1] + 0.0722 * x[2]
+            def contrast(fg, bg):
+                (f, fa), (bb, ba) = parse(fg), parse(bg)
+                worst = 99
+                for under in ([255, 255, 255], [0, 0, 0]):  # фон кнопки поверх найсвітлішого і найтемнішого можливого фону
+                    b2 = [bb[i] * ba + under[i] * (1 - ba) for i in range(3)]
+                    f2 = [f[i] * fa + b2[i] * (1 - fa) for i in range(3)]
+                    l1, l2 = lum(f2), lum(b2); worst = min(worst, (max(l1, l2) + .05) / (min(l1, l2) + .05))
+                return round(worst, 1)
+            css = "e => { const s = getComputedStyle(e); return [s.color, s.backgroundColor, s.opacity] }"
+            res = {}
+            for th in ['morning', 'day', 'noon', 'evening', 'night']:
+                ctx, pg = await new(b, 'today', theme=th)
+                await expand(pg)
+                out = {}
+                await pg.locator('.hrow').filter(has_text='Лежання на голках').locator('.pill').click(); await pg.wait_for_timeout(500)
+                for name in ['Скинути', 'Зберегти']:
+                    c = await pg.locator('.timer .btn', has_text=name).evaluate(css); out[name] = contrast(c[0], c[1]) if c[2] == '1' else 'opacity ' + c[2]
+                await pg.go_back(); await pg.wait_for_timeout(400)
+                await pg.locator('.hrow').filter(has_text='Масаж Живота').locator('.hrow-body').click(); await pg.wait_for_timeout(400)
+                await pg.locator('.sheet-links button', has_text='Налаштування').click(); await pg.wait_for_timeout(400)
+                c = await pg.locator('.btn', has_text='Архівувати справу').evaluate(css); out['Архівувати'] = contrast(c[0], c[1])
+                await pg.locator('.hf-name').fill('')
+                c = await pg.locator('.hf-save').evaluate(css); out['Зберегти (неакт.)'] = contrast(c[0], c[1])
+                res[th] = out; await ctx.close()
+            ok = all(isinstance(v, float) and v >= 4.5 for o in res.values() for v in o.values())
+            rec('E-24', 'Другорядні й неактивні кнопки читаються в усіх 5 темах (контраст ≥ 4.5, без прозорості)', ok, res)
+            print('E-24', res)
+        await case('E-24', 'Контраст кнопок', e24)
+
+        # E-25 Шторка справи не відкриває клавіатуру сама
+        async def e25():
+            ctx, pg = await new(b, 'today')
+            await expand(pg)
+            res = {}
+            for name in ['Прогулянка', 'Холодний душ']:
+                await pg.locator('.hrow').filter(has_text=name).locator('.hrow-body').click(); await pg.wait_for_timeout(500)
+                res[name] = await pg.evaluate("document.activeElement && document.activeElement.tagName")
+                await pg.go_back(); await pg.wait_for_timeout(400)
+            rec('E-25', 'Шторка справи (число/час) відкривається без клавіатури — фокусу в полі немає', all(v != 'INPUT' for v in res.values()), res)
+            await ctx.close()
+        await case('E-25', 'Без автоклавіатури', e25)
+
         await b.close()
 
 asyncio.run(main())

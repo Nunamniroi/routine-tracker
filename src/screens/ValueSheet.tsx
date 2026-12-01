@@ -58,7 +58,7 @@ export function ValueSheet({ habitId, dateKey, onClose, onOpen }: { habitId: str
         <>
           <div className="label">Значення{h.unit ? `, ${h.unit}` : ''}</div>
           <div className="row gap">
-            <input className="input big" inputMode="decimal" placeholder="0" value={text} onChange={e => setText(e.target.value)} autoFocus />
+            <input className="input big" inputMode="decimal" placeholder="0" value={text} onChange={e => setText(e.target.value)} />
             <button className="btn primary narrow" disabled={!valid} onClick={save}>Зберегти</button>
           </div>
         </>
