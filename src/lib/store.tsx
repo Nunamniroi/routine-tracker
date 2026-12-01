@@ -42,6 +42,10 @@ export function presetHabits(today: string): Habit[] {
 interface Store {
   state: State
   loaded: boolean
+  loadError: boolean // не вдалося прочитати збережені дані — нічого не пишемо, показуємо екран помилки
+  saveError: boolean // останнє збереження не вдалося ні в IndexedDB, ні в localStorage
+  retryLoad: () => void
+  retrySave: () => void
   now: number
   today: string
   update: (fn: (s: State) => void) => void
@@ -72,23 +76,53 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [now, setNow] = useState(Date.now())
   const saveTimer = useRef<number | undefined>(undefined)
 
+  const [loadError, setLoadError] = useState(false)
+  const [saveError, setSaveError] = useState(false)
+  const [loadTry, setLoadTry] = useState(0)
+
+  // Читання. Запасна копія в localStorage пишеться лише тоді, коли запис в IndexedDB не вдався,
+  // і стирається після вдалого запису — тож якщо вона є, вона новіша за IndexedDB.
   useEffect(() => {
-    get(KEY)
+    let alive = true
+    const readBackup = (): State | null => { const raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) as State : null }
+    const apply = (v: State) => setState({ ...emptyState(), ...v, settings: { ...defaultSettings, ...v.settings } })
+    Promise.resolve()
+      .then(() => get(KEY))
       .then(v => {
-        if (v) setState({ ...emptyState(), ...(v as State), settings: { ...defaultSettings, ...(v as State).settings } })
+        if (!alive) return
+        let b: State | null = null
+        try { b = readBackup() } catch { /* немає доступу до localStorage — лишаємо IndexedDB */ }
+        if (b) apply(b)
+        else if (v) apply(v as State)
+        setLoadError(false); setLoaded(true)
       })
       .catch(() => {
+        if (!alive) return
         try {
-          const raw = localStorage.getItem(KEY)
-          if (raw) setState(JSON.parse(raw))
-        } catch { /* empty */ }
+          const b = readBackup()
+          if (b) { apply(b); setLoadError(false); setLoaded(true); return }
+        } catch { /* і запасне сховище недоступне */ }
+        setLoadError(true) // не позначаємо loaded — інакше покажеться перший запуск і порожні дані запишуться поверх
       })
-      .finally(() => setLoaded(true))
+    return () => { alive = false }
+  }, [loadTry])
+
+  useEffect(() => {
     navigator.storage?.persist?.().catch(() => {})
     const t = window.setInterval(() => setNow(Date.now()), 30000)
     const onVis = () => setNow(Date.now())
     document.addEventListener('visibilitychange', onVis)
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVis) }
+  }, [])
+
+  /** Запис: IndexedDB, якщо не вийшло — localStorage, якщо й так не вийшло — помилка видима користувачу */
+  const persist = useCallback((s: State) => {
+    Promise.resolve()
+      .then(() => set(KEY, s))
+      .then(() => { try { localStorage.removeItem(KEY) } catch { /* empty */ } setSaveError(false) })
+      .catch(() => {
+        try { localStorage.setItem(KEY, JSON.stringify(s)); setSaveError(false) } catch { setSaveError(true) }
+      })
   }, [])
 
   const latest = useRef(state)
@@ -98,23 +132,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const flush = () => {
       if (!loaded) return
       window.clearTimeout(saveTimer.current)
-      set(KEY, latest.current).catch(() => { try { localStorage.setItem(KEY, JSON.stringify(latest.current)) } catch { /* empty */ } })
+      persist(latest.current)
     }
     const onHide = () => { if (document.visibilityState === 'hidden') flush() }
     document.addEventListener('visibilitychange', onHide)
     window.addEventListener('pagehide', flush)
     return () => { document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', flush) }
-  }, [loaded])
+  }, [loaded, persist])
 
   useEffect(() => {
     if (!loaded) return
     window.clearTimeout(saveTimer.current)
-    saveTimer.current = window.setTimeout(() => {
-      set(KEY, state).catch(() => {
-        try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* empty */ }
-      })
-    }, 150)
-  }, [state, loaded])
+    saveTimer.current = window.setTimeout(() => persist(state), 150)
+  }, [state, loaded, persist])
+
+  const retryLoad = useCallback(() => { setLoadError(false); setLoadTry(n => n + 1) }, [])
+  const retrySave = useCallback(() => persist(latest.current), [persist])
 
   const update = useCallback((fn: (s: State) => void) => {
     setState(prev => {
@@ -157,7 +190,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const today = dayKey(now, state.settings.dayStartHour)
 
   return (
-    <Ctx.Provider value={{ state, loaded, now, today, update, setEntry, upsertHabit, upsertAbstain, addPause, replaceState }}>
+    <Ctx.Provider value={{ state, loaded, loadError, saveError, retryLoad, retrySave, now, today, update, setEntry, upsertHabit, upsertAbstain, addPause, replaceState }}>
       {children}
     </Ctx.Provider>
   )

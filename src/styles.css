@@ -478,3 +478,7 @@ html[data-theme="morning"] .dashed, html[data-theme="day"] .dashed, html[data-th
 .rule-chip.on { box-shadow: inset 0 0 0 1.5px var(--fire); color: var(--fire); font-weight: 600; background: color-mix(in srgb, var(--fire) 10%, transparent); }
 .rule-sub { padding-left: 30px !important; }
 .rule-sum { font-size: 14px; font-weight: 600; }
+
+/* помилка збереження — видно на всіх екранах, доки не вдасться зберегти */
+.save-error { position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); left: 12px; right: 12px; max-width: 496px; margin: 0 auto; z-index: 400; display: flex; gap: 10px; align-items: center; justify-content: space-between; background: #B3261E; color: #fff; border-radius: 14px; padding: 10px 12px 10px 14px; font-size: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+.save-error button { flex: none; min-height: 48px; padding: 0 14px; border-radius: 12px; background: rgba(255,255,255,.18); color: #fff; font-weight: 700; }

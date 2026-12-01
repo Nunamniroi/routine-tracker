@@ -555,6 +555,44 @@ async def main():
             rec('E-27', 'Ніде немає скорочених підписів (рек., дн., тиж., міс., Сер., обовʼязк., «▶ хв», хв:сек, Напр.)', not found, found[:6])
         await case('E-27', 'Без скорочень', e27)
 
+        # E-28 Збої сховища: не показуємо «перший запуск» і не пишемо поверх; помилка збереження видна; новіша запасна копія не губиться
+        async def e28():
+            FAIL = """(() => { const f = JSON.parse(sessionStorage.getItem('__fail') || '{}'); window.__fail = f;
+              const o = indexedDB.open.bind(indexedDB); indexedDB.open = (...a) => { if (window.__fail.open) throw new Error('blocked'); return o(...a) };
+              const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (...a) { if (window.__fail.put) throw new DOMException('full', 'QuotaExceededError'); return put.apply(this, a) };
+              const si = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (window.__fail.ls && k !== '__fail') throw new DOMException('full', 'QuotaExceededError'); return si.call(this, k, v) } })()"""
+            setf = lambda pg, f: pg.evaluate(f"(f) => {{ window.__fail = f; sessionStorage.setItem('__fail', JSON.stringify(f)) }}", f)
+            ctx, pg = await new(b, 'today')
+            await pg.add_init_script(FAIL)
+            await pg.reload(); await pg.wait_for_timeout(800)
+            n0 = await pg.locator('.hrow').count()
+            # а) читання не вдалося, запасної копії немає → екран помилки, не «перший запуск», нічого не записано
+            await setf(pg, {'open': True}); await pg.reload(); await pg.wait_for_timeout(800)
+            ok1 = await pg.get_by_text('Не вдалося відкрити твої дані').count() == 1 and await pg.get_by_text('Почати з нуля').count() == 0
+            ok2 = await pg.evaluate("localStorage.getItem('routine-tracker-state-v1')") is None
+            await setf(pg, {}); await pg.get_by_role('button', name='Спробувати ще').click(); await pg.wait_for_timeout(800)
+            await expand(pg)
+            ok3 = await pg.locator('.hrow').count() == n0 and n0 > 0
+            # б) запис не вдався нікуди → червона смужка; повтор після відновлення — смужка зникає, дані на місці
+            await setf(pg, {'put': True, 'ls': True})
+            await pg.locator('.hrow').filter(has_text='Масаж Живота').locator('.check').click(); await pg.wait_for_timeout(600)
+            ok4 = await pg.locator('.save-error').count() == 1
+            await setf(pg, {}); await pg.locator('.save-error button').click(); await pg.wait_for_timeout(600)
+            st = await state(pg)
+            ok5 = await pg.locator('.save-error').count() == 0 and st['days'][tkey()]['entries'].get('h1', {}).get('done')
+            # в) IndexedDB не прийняв запис, localStorage прийняв → після перезапуску береться новіша (запасна) версія, смужки немає
+            await setf(pg, {'put': True})
+            await pg.locator('.hrow').filter(has_text='Спорт').locator('.check').click(); await pg.wait_for_timeout(600)
+            ok6 = await pg.locator('.save-error').count() == 0 and await pg.evaluate("localStorage.getItem('routine-tracker-state-v1') !== null")
+            await setf(pg, {}); await pg.reload(); await pg.wait_for_timeout(900); await dismiss(pg); await expand(pg)
+            ok7 = await pg.locator('.hrow').filter(has_text='Спорт').locator('.check.done').count() == 1
+            await pg.wait_for_timeout(500)
+            ok8 = await pg.evaluate("localStorage.getItem('routine-tracker-state-v1') === null")  # після вдалого запису запасна копія прибрана
+            rec('E-28', 'Збої сховища: при помилці читання — екран «Не вдалося відкрити» без запису поверх і з повтором; помилка запису — червона смужка з повтором; новіша запасна копія не губиться',
+                all([ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8]), [ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8])
+            await ctx.close()
+        await case('E-28', 'Збої сховища', e28)
+
         await b.close()
 
 asyncio.run(main())

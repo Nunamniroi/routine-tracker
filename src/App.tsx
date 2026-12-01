@@ -30,7 +30,7 @@ export type Overlay =
 type Tab = 'today' | 'abstain' | 'ach' | 'stats'
 
 function Shell() {
-  const { loaded, state, today, now, update, replaceState } = useStore()
+  const { loaded, loadError, saveError, retryLoad, retrySave, state, today, now, update, replaceState } = useStore()
   const restoreRef = useRef<HTMLInputElement>(null)
   useEffect(() => { applyTheme(state.settings.theme, new Date(now), state.settings.place) }, [now, state.settings.theme, state.settings.place])
   const [tab, setTab] = useState<Tab>('today')
@@ -85,6 +85,15 @@ function Shell() {
     }
   }, [state, today, now, loaded, update])
 
+  if (loadError) return (
+    <div className="page onboarding" role="alert">
+      <div className="empty-icon"><Icon name="flame" size={64} color="var(--border)" /></div>
+      <h1 className="center">Не вдалося відкрити твої дані</h1>
+      <p className="muted center">Телефон не дав прочитати сховище застосунку. Дані не видалено — нічого не змінюю, доки вони не відкриються.</p>
+      <button className="btn primary" onClick={retryLoad}>Спробувати ще</button>
+      <p className="muted small center">Не допомагає — закрий застосунок повністю і відкрий знову. Якщо звільниш місце на телефоні, теж може допомогти.</p>
+    </div>
+  )
   if (!loaded) return <div className="splash"><Icon name="flame" size={48} color="var(--fire)" /></div>
 
   if (!state.onboarded && state.habits.length === 0) {
@@ -111,6 +120,12 @@ function Shell() {
     <div className="app">
       <div className="doodle" aria-hidden="true" />
       <ConfirmHost />
+      {saveError && (
+        <div className="save-error" role="alert">
+          <span><b>Зміни не збережено.</b> Можливо, на телефоні закінчилось місце.</span>
+          <button onClick={retrySave}>Спробувати ще</button>
+        </div>
+      )}
       <main className="main">
         {tab === 'today' && <Today onOpen={open} />}
         {tab === 'abstain' && <AbstainScreen onOpen={open} />}
