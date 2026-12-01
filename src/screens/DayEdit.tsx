@@ -6,7 +6,7 @@ import type { DayLog, Habit, State } from '../lib/types'
 import { Icon, Screen, parseDuration } from '../ui/kit'
 import { MoodCard } from './MoodCard'
 
-const ST: Record<string, string> = { before: 'Ще без відміток', full: 'Повний день', partial: 'Неповний — пощада', empty: 'Порожній — стрік обнуляється', paused: 'Пауза', today: 'Сьогодні (ще триває)' }
+const ST: Record<string, string> = { before: 'Ще без відміток', rest: 'Нічого не заплановано — не рахується', full: 'Повний день', partial: 'Неповний — пощада', empty: 'Порожній — стрік обнуляється', paused: 'Пауза', today: 'Сьогодні (ще триває)' }
 
 export function DayEdit({ dateKey, onClose }: { dateKey: string; onClose: () => void }) {
   const { state, today, update } = useStore()

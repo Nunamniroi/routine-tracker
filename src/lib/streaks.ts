@@ -168,7 +168,7 @@ export function habitDots(state: State, h: Habit, today: string, n = 14): Dot[] 
 // Неповний (лише ранок або лише вечір): пощада — не додає й не ламає; 2 неповні поспіль → 0.
 // Порожній день → 0. Пауза — пропускається.
 
-export type DayStatus = 'full' | 'partial' | 'empty' | 'paused' | 'today' | 'future' | 'before'
+export type DayStatus = 'full' | 'partial' | 'empty' | 'paused' | 'rest' | 'today' | 'future' | 'before'
 
 export interface DayParts {
   morning: boolean
@@ -186,7 +186,8 @@ export function dayParts(state: State, key: string): DayParts {
   let eveningExists = false
   for (const h of hs) {
     const done = isDone(state, h.id, key)
-    const sched = isScheduled(h, key) && !h.archived
+    // «N разів на тиждень» не вимагається щодня — у вимоги дня не входить, але відмітка зараховується
+    const sched = isScheduled(h, key) && !h.archived && h.schedule.type !== 'perWeek'
     if (h.routine === 'morning') {
       if (sched) { res.morningTotal++; morningExists = true }
       if (done) { res.morningDone++; res.morning = true }
@@ -236,6 +237,7 @@ export function dayStatus(state: State, key: string, today: string): DayStatus {
   const anyDone = p.morningDone + p.eveningDone > 0
   if (anyDone && dayNeed(state, key).total === 0) return 'full'
   if (key === today) return 'today'
+  if (!anyDone && p.morningTotal + p.eveningTotal === 0) return 'rest' // нічого не заплановано — день не рахується
   if (anyDone) return 'partial'
   return 'empty'
 }
@@ -259,7 +261,7 @@ export function globalStreak(state: State, today: string): GlobalStreak {
     const key = addDays(today, -i)
     if (cmpKey(key, first) < 0) break
     const st = dayStatus(state, key, today)
-    if (st === 'paused') continue
+    if (st === 'paused' || st === 'rest') continue
     if (i > 0 && lastNonPausedBeforeToday === null) lastNonPausedBeforeToday = st
     if (st === 'today') continue
     if (st === 'full') { count++; partials = 0; continue }
@@ -284,7 +286,7 @@ function globalRecord(state: State, today: string): number {
   let partials = 0
   for (let key = first; cmpKey(key, today) <= 0; key = addDays(key, 1)) {
     const st = dayStatus(state, key, today)
-    if (st === 'paused' || st === 'today') continue
+    if (st === 'paused' || st === 'rest' || st === 'today') continue
     if (st === 'full') { run++; partials = 0; best = Math.max(best, run) }
     else if (st === 'partial') { partials++; if (partials >= 2 || !rulesOf(state).grace) { run = 0; partials = 0 } }
     else { run = 0; partials = 0 }

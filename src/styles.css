@@ -359,3 +359,4 @@ html[data-theme="evening"] .sheet, html[data-theme="night"] .sheet { background:
   .card.abst .big-num { font-size: 32px; } .card.abst .big-num.d3 { font-size: 27px; } .card.abst .big-num.d4 { font-size: 22px; }
   .card.abst .clock { font-size: 13px; } .card.abst .flame { transform: scale(.85); }
 }
+.cal-cell.rest { background: none; font-weight: 400; color: var(--muted); }
