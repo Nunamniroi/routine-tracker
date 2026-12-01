@@ -231,10 +231,12 @@ export function AbstainDetail({ id, onClose, onOpen }: { id: string; onClose: ()
             const d = new Date(ym.y, ym.m, i + 1)
             const n = relCount(d)
             const cls = d > todayD || d < startDay ? 'future' : n ? 'empty' : d.getTime() === todayD.getTime() ? 'today' : 'full'
-            return <div key={i} className={'cal-cell ' + cls + (n && d.getTime() === todayD.getTime() ? ' today-ring' : '')}>{i + 1}{n > 1 ? <sup>×{n}</sup> : null}</div>
+            return <button key={i} className={'cal-cell ' + (d < startDay && d <= todayD ? 'before' : cls) + (n && d.getTime() === todayD.getTime() ? ' today-ring' : '')}
+              disabled={d > todayD} onClick={() => onOpen({ type: 'abstainDay', id: a.id, day: d.getTime() })}>{i + 1}{n > 1 ? <sup>×{n}</sup> : null}</button>
           })}
         </div>
         <div className="legend"><span><i className="dot full" />Без зриву</span><span><i className="dot empty" />Зрив</span><span><i className="dot today" />Сьогодні</span></div>
+        <div className="muted small">Тапни по дню, щоб додати чи прибрати зрив.</div>
       </div>
       {series.length > 1 && maxS >= day && (
         <div className="card">
@@ -286,11 +288,11 @@ function toLocalInput(ts: number) {
   return d.toISOString().slice(0, 16)
 }
 
-export function RelapseSheet({ id, past, onClose, onToast }: { id: string; past?: boolean; onClose: () => void; onToast: (t: string, undo?: () => void) => void }) {
+export function RelapseSheet({ id, past, presetAt, onClose, onToast }: { id: string; past?: boolean; presetAt?: number; onClose: () => void; onToast: (t: string, undo?: () => void) => void }) {
   const { state, now, update } = useStore()
   const a = state.abstains.find(x => x.id === id)
-  const [when, setWhen] = useState<'now' | 'other'>(past ? 'other' : 'now')
-  const [at, setAt] = useState(toLocalInput(past ? now - 86400000 : now))
+  const [when, setWhen] = useState<'now' | 'other'>(past || presetAt ? 'other' : 'now')
+  const [at, setAt] = useState(toLocalInput(presetAt ?? (past ? now - 86400000 : now)))
   const [trigger, setTrigger] = useState<string | null>(null)
   const [note, setNote] = useState('')
   if (!a) return null
@@ -352,6 +354,60 @@ export function AbstainEdit({ id, onClose }: { id: string | null; onClose: () =>
         onClose()
       }}>Зберегти</button>
       {ex && <button className="btn ghost danger" onClick={() => { if (confirm(`Видалити «${ex.name}» разом з історією?`)) { update(s => { s.abstains = s.abstains.filter(x => x.id !== ex.id) }); onClose() } }}>Видалити</button>}
+    </Sheet>
+  )
+}
+
+/** Редагування одного дня в календарі «не роблю»: зриви цього дня, додати/прибрати, перенести початок */
+export function AbstainDaySheet({ id, day, onClose, onOpen }: { id: string; day: number; onClose: () => void; onOpen: (o: Overlay) => void }) {
+  const { state, now, update } = useStore()
+  const a = state.abstains.find(x => x.id === id)
+  if (!a) return null
+  const d0 = new Date(day); d0.setHours(0, 0, 0, 0)
+  const d1 = new Date(d0); d1.setDate(d1.getDate() + 1)
+  const isToday = now >= d0.getTime() && now < d1.getTime()
+  const rels = a.relapses.filter(r => r.at >= d0.getTime() && r.at < d1.getTime()).sort((x, y) => x.at - y.at)
+  const beforeStart = d1.getTime() <= a.startAt
+  const t0 = d0.toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' })
+  const title = t0.charAt(0).toUpperCase() + t0.slice(1)
+  // час за замовчуванням для нового зриву: зараз (якщо сьогодні) або 21:00 того дня
+  const preset = isToday ? now : new Date(d0.getFullYear(), d0.getMonth(), d0.getDate(), 21, 0).getTime()
+  const del = (r: { at: number; loggedAt: number }) => {
+    if (confirm('Прибрати цей зрив? Серії перерахуються.')) update(s => { const x = s.abstains.find(y => y.id === id)!; x.relapses = x.relapses.filter(q => !(q.at === r.at && q.loggedAt === r.loggedAt)) })
+  }
+  return (
+    <Sheet open onClose={onClose} title={title}>
+      <div className="muted small">{a.name}</div>
+      {beforeStart ? (
+        <>
+          <p className="muted">Цей день раніше за початок відліку ({startText(a.startAt)}).</p>
+          <button className="btn primary" onClick={() => {
+            if (confirm(`Перенести початок «${a.name}» на ${d0.toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' })}? Дні з цієї дати рахуватимуться без зриву.`)) {
+              update(s => { s.abstains.find(y => y.id === id)!.startAt = d0.getTime() }); onClose()
+            }
+          }}>Почати відлік з цього дня</button>
+        </>
+      ) : (
+        <>
+          {rels.length ? (
+            <div className="card list">
+              {rels.map(r => (
+                <div className="list-row" key={r.loggedAt + '-' + r.at}>
+                  <Icon name="x" size={16} color="var(--reset)" />
+                  <div className="list-main">
+                    <div>Зрив о {new Date(r.at).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' })}</div>
+                    {(r.trigger || r.note) && <div className="muted small">{[r.trigger, r.note].filter(Boolean).join(' — ')}</div>}
+                  </div>
+                  <button className="icon-btn sm" aria-label="Прибрати зрив" onClick={() => del(r)}><Icon name="trash" size={18} color="var(--muted)" /></button>
+                </div>
+              ))}
+            </div>
+          ) : <div className="card row-between"><span>Без зриву</span><Icon name="check" size={18} color="var(--done)" /></div>}
+          <button className="btn danger-fill" onClick={() => onOpen({ type: 'relapse', id, past: true, at: Math.max(preset, a.startAt) })}>
+            {rels.length ? 'Додати ще зрив цього дня' : 'Відмітити зрив цього дня'}
+          </button>
+        </>
+      )}
     </Sheet>
   )
 }

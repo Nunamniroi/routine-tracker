@@ -5,7 +5,7 @@ import { applyTheme } from './ui/theme'
 import { Today } from './screens/Today'
 import { ValueSheet } from './screens/ValueSheet'
 import { Timer } from './screens/Timer'
-import { AbstainDetail, AbstainEdit, AbstainScreen, RelapseSheet } from './screens/Abstain'
+import { AbstainDaySheet, AbstainDetail, AbstainEdit, AbstainScreen, RelapseSheet } from './screens/Abstain'
 import { Stats } from './screens/Stats'
 import { DayEdit } from './screens/DayEdit'
 import { HabitEdit, PauseSheet, SettingsScreen } from './screens/Settings'
@@ -19,7 +19,8 @@ export type Overlay =
   | { type: 'settings' }
   | { type: 'habit'; habitId: string | null }
   | { type: 'abstainEdit'; id: string | null }
-  | { type: 'relapse'; id: string; past?: boolean }
+  | { type: 'relapse'; id: string; past?: boolean; at?: number }
+  | { type: 'abstainDay'; id: string; day: number } // day — північ обраного дня (ms)
   | { type: 'pause' }
   | { type: 'abstain'; id: string }
 
@@ -134,7 +135,8 @@ function Shell() {
         }
       })}
       {top?.type === 'value' && <ValueSheet habitId={top.habitId} dateKey={top.key} onClose={close} onOpen={o => setStack(s => (o.type === 'timer' ? [...s.slice(0, -1), o] : [...s, o]))} />}
-      {top?.type === 'relapse' && <RelapseSheet id={top.id} past={top.past} onClose={close} onToast={(text, undo) => setToast({ text, undo })} />}
+      {top?.type === 'abstainDay' && <AbstainDaySheet id={top.id} day={top.day} onClose={close} onOpen={open} />}
+      {top?.type === 'relapse' && <RelapseSheet id={top.id} past={top.past} presetAt={top.at} onClose={close} onToast={(text, undo) => setToast({ text, undo })} />}
       {top?.type === 'abstainEdit' && <AbstainEdit id={top.id} onClose={close} />}
       {top?.type === 'pause' && <PauseSheet onClose={close} />}
       {celebrate && <Celebration a={celebrate.a} more={celebrate.more} onClose={() => setCelebrate(null)} />}
