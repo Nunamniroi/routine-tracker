@@ -110,8 +110,8 @@ function AbstainCard({ a, now, onOpen }: { a: A; now: number; onOpen: (o: Overla
           <Icon name="chevr" size={20} color="var(--muted)" />
         </div>
         <div className="row-between">
-          <div className="abst-num">
-            <Flame days={Math.floor(st.currentMs / DAY_MS)} min={16} max={32} />
+          <div className={'abst-num' + (cur.days >= 100 ? ' wide' : '')}>
+            <Flame days={Math.floor(st.currentMs / DAY_MS)} min={22} max={cur.days >= 100 ? 34 : 42} />
             <span className={'big-num' + (st.isRecord && a.relapses.length ? ' fire' : '') + (cur.days >= 1000 ? ' d4' : cur.days >= 100 ? ' d3' : '')}>{cur.days}</span>
             <span className="abst-side">
               <span className="muted">{cur.unit}</span>
@@ -205,7 +205,7 @@ export function AbstainDetail({ id, onClose, onOpen }: { id: string; onClose: ()
       <div className="card">
         <div className="muted small">{a.relapses.length ? 'Після зриву' : 'Початок'}: {startText(st.lastStart)}</div>
         <div className="abst-num">
-          <Flame days={Math.floor(st.currentMs / DAY_MS)} min={20} max={44} />
+          <Flame days={Math.floor(st.currentMs / DAY_MS)} min={30} max={60} />
           <span className={'big-num' + (st.isRecord && a.relapses.length ? ' fire' : '')}>{cur.days}</span>
           <span className="abst-side"><span className="muted">{cur.unit}</span><span className="clock">{clock(st.currentMs)}</span></span>
         </div>
