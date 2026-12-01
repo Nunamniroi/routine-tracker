@@ -9,6 +9,7 @@ import type { Habit, Routine } from '../lib/types'
 import { DAYS, addDays, fmtDuration, humanDate, plural } from '../lib/date'
 import { Icon } from '../ui/kit'
 import { MoodCard } from './MoodCard'
+import { Flame } from '../ui/Flame'
 import type { Overlay } from '../App'
 
 export function fmtValue(h: Habit, v?: number): string {
@@ -52,7 +53,7 @@ export function HabitRow({ h, dateKey, onOpen }: { h: Habit; dateKey: string; on
       <button className="hrow-body" onClick={() => { if (!justDragged()) onOpen({ type: 'value', habitId: h.id, key: dateKey }) }}>
         <div className="hrow-name">{h.name}</div>
         <div className={'hrow-meta' + (grace ? ' grace' : '')}>
-          <Icon name={grace ? 'heart' : 'flame'} size={15} color={grace ? 'var(--grace)' : done ? 'var(--fire)' : 'var(--muted)'} />
+          {grace ? <Icon name="heart" size={15} color="var(--grace)" /> : <Flame days={st.unit === 'weeks' ? st.count * 7 : st.count} min={13} max={24} active={done} />}
           <span>{meta}</span>
         </div>
       </button>
@@ -210,7 +211,7 @@ export function Today({ onOpen }: { onOpen: (o: Overlay) => void }) {
         <div>
           <div className="muted small">Загальний стрік</div>
           <div className="streak-num">
-            <Icon name="flame" size={30} color="var(--fire)" />
+            <Flame days={g.count} min={24} max={46} />
             <span className="big-num fire">{g.count}</span>
             <span className="muted">{plural(g.count, DAYS)}</span>
           </div>

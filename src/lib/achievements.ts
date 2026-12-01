@@ -95,19 +95,19 @@ export function tracks(state: State, today: string, now: number): Track[] {
   return out
 }
 
-/** Усі досягнення, які зараз заслужені за рекордом (тобто вже назавжди) */
+/** Досягнення, які є зараз: за ПОТОЧНОЮ серією. Зрив/обнулення стріку — медалі зникають і набираються знову з 1-го дня. */
 export function earnedNow(state: State, today: string, now: number): Achievement[] {
   const out: Achievement[] = []
   for (const t of tracks(state, today, now)) {
     for (const n of t.milestones) {
-      if (t.best >= n) out.push({ id: achId(t.scope, t.refId, n), scope: t.scope, refId: t.refId, name: t.name, n, unit: t.unit, title: titleOf(n, t.unit), tier: tierOf(n, t.unit) })
+      if (t.current >= n) out.push({ id: achId(t.scope, t.refId, n), scope: t.scope, refId: t.refId, name: t.name, n, unit: t.unit, title: titleOf(n, t.unit), tier: tierOf(n, t.unit) })
     }
   }
   return out
 }
 
 export function nextMilestone(t: Track): number | null {
-  return t.milestones.find(n => n > t.best) ?? null
+  return t.milestones.find(n => n > t.current) ?? null
 }
 
 /** Скинути досягнення: одного треку (key = 'scope:refId') або всі ('all').

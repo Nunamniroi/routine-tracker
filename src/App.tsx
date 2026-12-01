@@ -19,7 +19,7 @@ export type Overlay =
   | { type: 'settings' }
   | { type: 'habit'; habitId: string | null }
   | { type: 'abstainEdit'; id: string | null }
-  | { type: 'relapse'; id: string }
+  | { type: 'relapse'; id: string; past?: boolean }
   | { type: 'pause' }
   | { type: 'abstain'; id: string }
 
@@ -57,10 +57,14 @@ function Shell() {
   useEffect(() => {
     if (!loaded || !state.onboarded) return
     const known = state.achievements ?? {}
-    const fresh = earnedNow(state, today, now).filter(x => !known[x.id])
-    if (!fresh.length) return
+    const earned = earnedNow(state, today, Math.max(now, Date.now())) // не чекаємо 30-секундного тіку після зриву
+    const ids = new Set(earned.map(x => x.id))
+    const fresh = earned.filter(x => !known[x.id])
+    const lost = Object.keys(known).filter(id => !ids.has(id)) // серія обнулилась — медалі зникають
+    if (!fresh.length && !lost.length) return
     const t = Date.now()
-    update(s => { s.achievements ??= {}; fresh.forEach(f => { s.achievements![f.id] = t }) })
+    update(s => { s.achievements ??= {}; lost.forEach(id => { delete s.achievements![id] }); fresh.forEach(f => { s.achievements![f.id] = t }) })
+    if (!fresh.length) return
     const weight = (x: Achievement) => (x.unit === 'weeks' ? x.n * 7 : x.n) + (x.scope === 'global' ? 0.5 : 0)
     const top = [...fresh].sort((a, b) => weight(b) - weight(a))[0]
     if (top.n >= 3 || top.scope === 'global') {
@@ -122,7 +126,7 @@ function Shell() {
         }
       })}
       {top?.type === 'value' && <ValueSheet habitId={top.habitId} dateKey={top.key} onClose={close} onOpen={o => setStack(s => (o.type === 'timer' ? [...s.slice(0, -1), o] : [...s, o]))} />}
-      {top?.type === 'relapse' && <RelapseSheet id={top.id} onClose={close} onToast={(text, undo) => setToast({ text, undo })} />}
+      {top?.type === 'relapse' && <RelapseSheet id={top.id} past={top.past} onClose={close} onToast={(text, undo) => setToast({ text, undo })} />}
       {top?.type === 'abstainEdit' && <AbstainEdit id={top.id} onClose={close} />}
       {top?.type === 'pause' && <PauseSheet onClose={close} />}
       {celebrate && <Celebration a={celebrate.a} more={celebrate.more} onClose={() => setCelebrate(null)} />}

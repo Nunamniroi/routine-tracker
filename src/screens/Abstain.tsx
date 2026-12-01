@@ -11,6 +11,7 @@ import type { Abstain as A } from '../lib/types'
 import { Chips, Icon, Label, Screen, Segmented, Sheet } from '../ui/kit'
 import type { Overlay } from '../App'
 import { progressColor } from '../ui/colors'
+import { Flame } from '../ui/Flame'
 import { DAY_MILESTONES, achFromFor, clipAbstain, titleOf } from '../lib/achievements'
 
 const UNDO_MS = 10 * 60 * 1000
@@ -27,8 +28,9 @@ function leftText(ms: number) {
 /** Смужка до наступного досягнення: наступна віха після рекорду, прогрес — поточна серія. */
 function NextGoal({ st }: { st: { currentMs: number; recordMs: number } }) {
   const { currentMs, recordMs } = st
-  const best = Math.floor(recordMs / DAY_MS)
-  const next = DAY_MILESTONES.find(n => n > best)
+  void recordMs
+  const cur = Math.floor(currentMs / DAY_MS)
+  const next = DAY_MILESTONES.find(n => n > cur)
   if (!next) return <div className="row-between small"><span className="fire b">Усі досягнення здобуто</span><span /></div>
   const p = Math.min(1, currentMs / (next * DAY_MS))
   return (
@@ -109,7 +111,8 @@ function AbstainCard({ a, now, onOpen }: { a: A; now: number; onOpen: (o: Overla
         </div>
         <div className="row-between">
           <div className="abst-num">
-            <span className={'big-num' + (st.isRecord && a.relapses.length ? ' fire' : '')}>{cur.days}</span>
+            <Flame days={Math.floor(st.currentMs / DAY_MS)} min={16} max={32} />
+            <span className={'big-num' + (st.isRecord && a.relapses.length ? ' fire' : '') + (cur.days >= 1000 ? ' d4' : cur.days >= 100 ? ' d3' : '')}>{cur.days}</span>
             <span className="abst-side">
               <span className="muted">{cur.unit}</span>
               <span className="clock">{clock(st.currentMs)}</span>
@@ -202,6 +205,7 @@ export function AbstainDetail({ id, onClose, onOpen }: { id: string; onClose: ()
       <div className="card">
         <div className="muted small">{a.relapses.length ? 'Після зриву' : 'Початок'}: {startText(st.lastStart)}</div>
         <div className="abst-num">
+          <Flame days={Math.floor(st.currentMs / DAY_MS)} min={20} max={44} />
           <span className={'big-num' + (st.isRecord && a.relapses.length ? ' fire' : '')}>{cur.days}</span>
           <span className="abst-side"><span className="muted">{cur.unit}</span><span className="clock">{clock(st.currentMs)}</span></span>
         </div>
@@ -253,7 +257,9 @@ export function AbstainDetail({ id, onClose, onOpen }: { id: string; onClose: ()
           ))}
         </div>
       )}
-      <div className="sub-head b">Історія зривів</div>
+      <div className="row-between sub-head"><b>Історія зривів</b>
+        <button className="link small" onClick={() => onOpen({ type: 'relapse', id: a.id, past: true })}><Icon name="plus" size={14} /> Додати заднім числом</button>
+      </div>
       {rels.length ? (
         <div className="card list">
           {rels.map(r => (
@@ -280,23 +286,26 @@ function toLocalInput(ts: number) {
   return d.toISOString().slice(0, 16)
 }
 
-export function RelapseSheet({ id, onClose, onToast }: { id: string; onClose: () => void; onToast: (t: string, undo?: () => void) => void }) {
+export function RelapseSheet({ id, past, onClose, onToast }: { id: string; past?: boolean; onClose: () => void; onToast: (t: string, undo?: () => void) => void }) {
   const { state, now, update } = useStore()
   const a = state.abstains.find(x => x.id === id)
-  const [when, setWhen] = useState<'now' | 'other'>('now')
-  const [at, setAt] = useState(toLocalInput(now))
+  const [when, setWhen] = useState<'now' | 'other'>(past ? 'other' : 'now')
+  const [at, setAt] = useState(toLocalInput(past ? now - 86400000 : now))
   const [trigger, setTrigger] = useState<string | null>(null)
   const [note, setNote] = useState('')
   if (!a) return null
   const st = abstainStats(a, now)
   const cur = spanText(st.currentMs)
   const ts = when === 'now' ? Date.now() : new Date(at).getTime()
-  const valid = !isNaN(ts) && ts >= st.lastStart && ts <= Date.now() + 60000
+  const tooEarly = !isNaN(ts) && ts < a.startAt
+  const inFuture = !isNaN(ts) && ts > Date.now() + 60000
+  const valid = !isNaN(ts) && !tooEarly && !inFuture
+  const insideOld = valid && ts < st.lastStart // зрив раніше за останній — поточна серія не зміниться
 
   const confirm = () => {
     const loggedAt = Date.now()
     update(s => { s.abstains.find(x => x.id === id)!.relapses.push({ at: ts, loggedAt, trigger: trigger ?? undefined, note: note || undefined }) })
-    onToast(`${a.name}: серію обнулено`, () => update(s => {
+    onToast(insideOld ? `${a.name}: зрив додано в історію` : `${a.name}: серію обнулено`, () => update(s => {
       const x = s.abstains.find(y => y.id === id)!
       x.relapses = x.relapses.filter(r => r.loggedAt !== loggedAt)
     }))
@@ -305,10 +314,16 @@ export function RelapseSheet({ id, onClose, onToast }: { id: string; onClose: ()
 
   return (
     <Sheet open onClose={onClose} title={`Зірвався: ${a.name}?`}>
-      <p className="muted">Серія {cur.days ? `${cur.days} ${cur.unit} ${cur.hours} год` : spanShort(st.currentMs)} обнулиться.<br />Рекорд {spanShort(st.recordMs)} збережеться.</p>
+      <p className="muted">{insideOld
+        ? <>Зрив додасться в історію раніше за останній — поточна серія не зміниться, а минулі серії перерахуються.</>
+        : <>Серія {cur.days ? `${cur.days} ${cur.unit} ${cur.hours} год` : spanShort(st.currentMs)} обнулиться{when === 'other' && valid && ts < Date.now() - 60000 ? ` (з ${startText(ts)})` : ''}.<br />Досягнення цієї звички почнуться заново.</>}</p>
       <Label>Коли</Label>
       <Segmented value={when} onChange={setWhen} options={[['now', 'Зараз'], ['other', 'Інший час']]} />
-      {when === 'other' && <input className="input" type="datetime-local" value={at} onChange={e => setAt(e.target.value)} />}
+      {when === 'other' && <>
+        <input className="input" type="datetime-local" value={at} min={toLocalInput(a.startAt)} max={toLocalInput(now)} onChange={e => setAt(e.target.value)} />
+        {tooEarly && <div className="small" style={{ color: 'var(--reset)' }}>Раніше за початок відліку ({startText(a.startAt)}). Якщо треба — зміни дату початку в редагуванні звички.</div>}
+        {inFuture && <div className="small" style={{ color: 'var(--reset)' }}>Цей час ще не настав.</div>}
+      </>}
       <Label>Що спровокувало? (необовʼязково)</Label>
       <Chips options={TRIGGERS} value={trigger} onChange={setTrigger} />
       <input className="input" placeholder="Нотатка…" value={note} onChange={e => setNote(e.target.value)} />

@@ -20,7 +20,7 @@ export function Badge({ n, unit, tier, locked, size = 64 }: { n: number; unit: '
 
 function TrackCard({ t, earned, defaultOpen, onReset }: { t: Track; earned: Record<string, number>; defaultOpen?: boolean; onReset: () => void }) {
   const [open, setOpen] = useState(!!defaultOpen)
-  const has = (n: number) => t.best >= n || !!earned[achId(t.scope, t.refId, n)]
+  const has = (n: number) => t.current >= n
   const got = t.milestones.filter(has)
   const last = got[got.length - 1]
   const next = nextMilestone(t)
@@ -35,7 +35,7 @@ function TrackCard({ t, earned, defaultOpen, onReset }: { t: Track; earned: Reco
         <div className="ach-head-main">
           <div className="ach-name">{t.name}</div>
           <div className="muted small">
-            {next ? <>до {next} {genWord(next, t.unit)} — ще {next - t.current}</> : 'усе здобуто 🔥'}
+            {next ? <>до {next} {genWord(next, t.unit)} — ще {next - t.current}</> : 'усе здобуто 🔥'}{t.best > t.current ? <> · рекорд {t.best}</> : null}
           </div>
           {next && <div className="bar thin"><div className="bar-fill fire" style={{ width: `${Math.max(2, pct * 100)}%` }} /></div>}
         </div>
@@ -66,9 +66,9 @@ export function AchievementsScreen() {
   const [tab, setTab] = useState<Tab>('habit')
   const reset = (key: string) => update(s => resetAchievements(s, key))
   const earned = state.achievements ?? {}
-  const ts = tracks(state, today, now)
+  const ts = tracks(state, today, Math.max(now, Date.now()))
   const total = ts.reduce((s, t) => s + t.milestones.length, 0)
-  const got = ts.reduce((s, t) => s + t.milestones.filter(n => t.best >= n || earned[achId(t.scope, t.refId, n)]).length, 0)
+  const got = ts.reduce((s, t) => s + t.milestones.filter(n => t.current >= n).length, 0)
   const lastEntry = Object.entries(earned).sort((a, b) => b[1] - a[1] || Number(b[0].split(':')[2]) - Number(a[0].split(':')[2]))
     .map(([id]) => { const [scope, refId, n] = id.split(':'); const t = ts.find(x => x.scope === scope && x.refId === refId); return t ? { t, n: Number(n) } : null })
     .find(Boolean)
