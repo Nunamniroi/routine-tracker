@@ -1,7 +1,7 @@
 // QA: тести за правилами застосунку. Кожен тест має код правила (R-xx) — див. звіт тестування.
 import { describe, expect, it } from 'vitest'
 import type { Habit, State } from './types'
-import { abstainStats, dayStatus, globalStreak, habitStreak, dayNeed } from './streaks'
+import { abstainStats, dayStatus, globalStreak, habitStreak, dayNeed, setMandatory, isMandatory } from './streaks'
 import { addDays, dayKey } from './date'
 import { earnedNow, tracks } from './achievements'
 import { flameStage } from '../ui/Flame'
@@ -152,5 +152,60 @@ describe('R-17 Вогник', () => {
   it('стадії на 0, 1, 3, 7, 14, 30, 60, 100 днів, далі без змін', () => {
     expect([0, 1, 2, 3, 6, 7, 13, 14, 29, 30, 59, 60, 99, 100, 500].map(flameStage))
       .toEqual([0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7])
+  })
+})
+
+describe('R-18 Обовʼязкові справи + «на вибір»', () => {
+  const m1 = habit('m1', 'morning'), m2 = habit('m2', 'morning'), m3 = habit('m3', 'morning'), m4 = habit('m4', 'morning')
+  const e1 = habit('e1', 'evening'), e2 = habit('e2', 'evening'), e3 = habit('e3', 'evening')
+  const setup = () => {
+    const s = mk([m1, m2, m3, m4, e1, e2, e3])
+    s.settings.rules = { morningMin: 2, eveningMin: 1, totalMin: 1, grace: true } // приклад: ранок 1 обов. + 2, вечір 1 обов. + 1
+    setMandatory(s, 'm1', true, '2026-10-01'); setMandatory(s, 'e1', true, '2026-10-01')
+    return s
+  }
+  it('повний день: усі обовʼязкові + потрібна кількість на вибір у кожній рутині', () => {
+    const s = setup(); const Y = addDays(T, -1)
+    done(s, 'm1', 1); done(s, 'm2', 1); done(s, 'm3', 1); done(s, 'e1', 1); done(s, 'e2', 1)
+    expect(dayStatus(s, Y, T)).toBe('full')
+  })
+  it('без обовʼязкової — неповний, навіть якщо справ більше', () => {
+    const s = setup(); const Y = addDays(T, -1)
+    done(s, 'm2', 1); done(s, 'm3', 1); done(s, 'm4', 1); done(s, 'e1', 1); done(s, 'e2', 1); done(s, 'e3', 1)
+    expect(dayStatus(s, Y, T)).toBe('partial')
+  })
+  it('обовʼязкова є, але бракує «на вибір» — неповний', () => {
+    const s = setup(); const Y = addDays(T, -1)
+    done(s, 'm1', 1); done(s, 'm2', 1); done(s, 'e1', 1); done(s, 'e2', 1) // вранці лише 1 на вибір із 2
+    expect(dayStatus(s, Y, T)).toBe('partial')
+  })
+  it('скільки бракує: називає обовʼязкові й рахує «на вибір» окремо', () => {
+    const s = setup()
+    expect(dayNeed(s, T)).toMatchObject({ morning: 3, evening: 2, total: 5 })
+    expect(dayNeed(s, T).mandatory.map(x => x.name)).toEqual(['m1', 'e1'])
+    done(s, 'm1', 0); done(s, 'm2', 0)
+    expect(dayNeed(s, T)).toMatchObject({ morning: 1, evening: 2, total: 3 })
+    expect(dayNeed(s, T).mandatory.map(x => x.name)).toEqual(['e1'])
+  })
+  it('без обовʼязкових — правила як раніше', () => {
+    const s = mk([m1, m2, e1]); done(s, 'm1', 1); done(s, 'e1', 1)
+    expect(dayStatus(s, addDays(T, -1), T)).toBe('full')
+  })
+  it('обовʼязковість з дати не перераховує минулі дні', () => {
+    const s = mk([m1, m2, e1]); done(s, 'm1', 3, 2, 1); done(s, 'e1', 3, 2, 1)
+    setMandatory(s, 'm2', true, T)
+    expect(isMandatory(s, m2, addDays(T, -1))).toBe(false)
+    expect(isMandatory(s, m2, T)).toBe(true)
+    expect(globalStreak(s, T).count).toBe(3)
+    setMandatory(s, 'm2', false, T)
+    expect(isMandatory(s, m2, T)).toBe(false)
+  })
+  it('обовʼязкова не в розкладі цього дня не вимагається; «N на тиждень» не буває обовʼязковою', () => {
+    const wk = habit('wk', 'morning', { schedule: { type: 'weekdays', days: [0] } }) // лише пн, сьогодні вт
+    const pw = habit('pw', 'evening', { schedule: { type: 'perWeek', n: 3 } })
+    const s = mk([wk, m1, e1, pw]); setMandatory(s, 'wk', true, '2026-10-01'); setMandatory(s, 'pw', true, '2026-10-01')
+    done(s, 'm1', 0); done(s, 'e1', 0)
+    expect(dayStatus(s, T, T)).toBe('full')
+    expect(isMandatory(s, pw, T)).toBe(false)
   })
 })

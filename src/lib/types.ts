@@ -82,4 +82,6 @@ export interface State {
   onboarded: boolean
   achievements?: Record<string, number> // id → коли отримано (ms)
   achFrom?: Record<string, number> // 'all' або 'scope:refId' → з якого моменту рахувати досягнення заново
+  /** історія обовʼязковості: з дня from справа habitId обовʼязкова (on) чи ні */
+  mandatoryLog?: { from: string; habitId: string; on: boolean }[]
 }

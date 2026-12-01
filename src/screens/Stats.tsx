@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useStore } from '../lib/store'
-import { abstainStats, activeHabits, dayStatus, fmtSpan, spanShort, globalStreak, habitDots, habitStreak, moodEffects, valuesSeries, bestValue } from '../lib/streaks'
-import { DAYS, WD_SHORT, addDays, fmtKey, monthTitle, plural, weekday, dayKey, fmtDuration, humanDate } from '../lib/date'
+import { abstainStats, activeHabits, dayStatus, fmtSpan, spanShort, globalStreak, habitDots, habitStreak, moodEffects } from '../lib/streaks'
+import { glance, habitRatio, pct, sumRatio, yearReview } from '../lib/insights'
+import { Flame } from '../ui/Flame'
+import { DAYS, WD_SHORT, addDays, fmtKey, monthTitle, plural, weekday, dayKey, humanDate } from '../lib/date'
 import { Icon, Segmented } from '../ui/kit'
-import { fmtValue, streakLabel } from './Today'
 import type { Overlay } from '../App'
 import { moodColor } from '../ui/colors'
 
@@ -43,10 +44,9 @@ function RoutineStats({ onOpen }: { onOpen: (o: Overlay) => void }) {
     if (st in counts) counts[st as keyof typeof counts]++
     return { key, st, d: i + 1 }
   })
-  const [open, setOpen] = useState<string | null>(null)
-
   return (
     <>
+      <Glance />
       <div className="card">
         <div className="cal-head">
           <button className="icon-btn" onClick={() => shift(-1)}><Icon name="chev" /></button>
@@ -69,53 +69,98 @@ function RoutineStats({ onOpen }: { onOpen: (o: Overlay) => void }) {
         <div className="muted small">Тапни по дню, щоб змінити відмітки.</div>
       </div>
 
-      <div className="row-between sub-head"><b>Практики</b><span className="muted small">останні 14 днів</span></div>
-      {activeHabits(state).length === 0 && <div className="muted center pad">Ще немає справ — додай їх на екрані «Сьогодні».</div>}
-      {activeHabits(state).map(h => {
-        const st = habitStreak(state, h, today)
-        const dots = habitDots(state, h, today, 14)
-        const isOpen = open === h.id
-        return (
-          <div key={h.id} className="card stat-row">
-            <button className="stat-row-head" onClick={() => setOpen(isOpen ? null : h.id)}>
-              <div>
-                <div>{h.name}</div>
-                <div className="muted small"><Icon name="flame" size={14} color="var(--fire)" /> {streakLabel(st.count, st.unit)} · рекорд {st.record}</div>
-              </div>
-              <div className="dots">{dots.map((d, i) => <i key={i} className={'dot ' + d} />)}</div>
-            </button>
-            {isOpen && <HabitDetail habitId={h.id} />}
-          </div>
-        )
-      })}
+      <YearCard />
+      <AllHabits onOpen={onOpen} />
     </>
   )
 }
 
-function HabitDetail({ habitId }: { habitId: string }) {
+function Glance() {
   const { state, today } = useStore()
-  const h = state.habits.find(x => x.id === habitId)!
-  if (h.kind === 'check') {
-    let n = 0
-    for (let i = 0; i < 30; i++) if (state.days[addDays(today, -i)]?.entries[h.id]?.done) n++
-    return <div className="muted small detail">За 30 днів: {n} {plural(n, ['раз', 'рази', 'разів'])}</div>
-  }
-  const vals = valuesSeries(state, habitId, today, 14)
-  const max = Math.max(1, ...vals.map(v => v ?? 0))
-  const best = bestValue(state, habitId)
-  const filled = vals.filter((v): v is number => v != null)
-  const avg = filled.length ? filled.reduce((s, x) => s + x, 0) / filled.length : null
-  const sum = filled.reduce((s, x) => s + x, 0)
+  const g = glance(state, today)
+  if (!g.total) return null
   return (
-    <div className="detail">
-      <div className="row-between small">
-        <span className="muted">рекорд <b className="fire">{best != null ? fmtValue(h, best) : '—'}</b></span>
-        <span className="muted">середнє {avg != null ? fmtValue(h, avg) : '—'} · всього {h.kind === 'time' ? fmtDuration(sum) : fmtValue(h, sum)}</span>
+    <div className="card glance">
+      <div><b>{g.onStreak}<span className="muted">/{g.total}</span></b><span className="muted small">у стріку</span></div>
+      <div><b className={g.litToday === g.todayTotal && g.todayTotal ? 'ok-t' : ''}>{g.litToday}<span className="muted">/{g.todayTotal}</span></b><span className="muted small">зроблено сьогодні</span></div>
+      <div><b className={g.atRisk ? 'grace-t' : ''}>{g.atRisk}<span className="muted">/{g.total}</span></b><span className="muted small">під загрозою</span></div>
+    </div>
+  )
+}
+
+const M_SHORT = ['С', 'Л', 'Б', 'К', 'Т', 'Ч', 'Л', 'С', 'В', 'Ж', 'Л', 'Г']
+const M_NOM = ['Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень', 'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень']
+
+function YearCard() {
+  const { state, today } = useStore()
+  const year = Number(today.slice(0, 4))
+  const y = yearReview(state, year, today)
+  const max = Math.max(1, ...y.months.map(m => m.checkIns))
+  const curM = Number(today.slice(5, 7)) - 1
+  const NotYet = <span className="muted">Ще ні</span>
+  return (
+    <div className="card year">
+      <b className="year-title">Твій {year}</b>
+      <div className="year-trio">
+        <div><b className="fire">{y.consistency != null ? `${y.consistency}%` : '—'}</b><span className="muted small">послідовність</span></div>
+        <div><b>{y.checkIns}</b><span className="muted small">{plural(y.checkIns, ['відмітка', 'відмітки', 'відміток'])}</span></div>
+        <div><b>{y.activeDays}</b><span className="muted small">{plural(y.activeDays, ['активний день', 'активні дні', 'активних днів'])}</span></div>
       </div>
-      <div className="bars">
-        {vals.map((v, i) => <div key={i} className={'barv' + (i === vals.length - 1 ? ' last' : '') + (v == null ? ' none' : '')} style={{ height: v ? `${(v / max) * 100}%` : '3px' }} />)}
+      <div className="year-heat">
+        {y.months.map(m => (
+          <div key={m.month} className={'yh' + (m.month > curM ? ' fut' : '')}>
+            <i style={{ background: m.checkIns ? `color-mix(in srgb, var(--fire) ${Math.round(18 + (m.checkIns / max) * 82)}%, var(--s2))` : undefined }} title={`${M_NOM[m.month]}: ${m.checkIns}`} />
+            <span>{M_SHORT[m.month]}</span>
+          </div>
+        ))}
+      </div>
+      <div className="year-grid">
+        <div><span className="muted small">Топ-справа</span>{y.topHabit ? <><b>{y.topHabit.n}</b><span className="small ell">{y.topHabit.habit.name}</span></> : NotYet}</div>
+        <div><span className="muted small">Найдовший стрік</span>{y.longestStreak ? <><b>{y.longestStreak.n}{y.longestStreak.unit === 'weeks' ? ' тиж.' : ''}</b><span className="small ell">{y.longestStreak.habit.name}</span></> : NotYet}</div>
+        <div><span className="muted small">Найкращий місяць</span>{y.bestMonth ? <><b>{M_NOM[y.bestMonth.month]}</b><span className="small">{pct(y.bestMonth.ratio)}%</span></> : NotYet}</div>
+        <div><span className="muted small">Найтихіший місяць</span>{y.quietestMonth ? <><b>{M_NOM[y.quietestMonth.month]}</b><span className="small">{pct(y.quietestMonth.ratio)}%</span></> : NotYet}</div>
+        <div><span className="muted small">Відміток на тиждень</span>{y.perWeek != null ? <b>{String(y.perWeek).replace('.', ',')}</b> : NotYet}</div>
+        <div><span className="muted small">Найбільший прогрес</span>{y.mostImproved ? <><b>+{y.mostImproved.diff}%</b><span className="small ell">{y.mostImproved.habit.name}</span></> : NotYet}</div>
+        <div className="wide"><span className="muted small">Найбільше повернень після пропуску</span>{y.mostComebacks ? <><b>{y.mostComebacks.n}</b><span className="small ell">{y.mostComebacks.habit.name}</span></> : NotYet}</div>
       </div>
     </div>
+  )
+}
+
+type Period = '1' | '7' | '30'
+function AllHabits({ onOpen }: { onOpen: (o: Overlay) => void }) {
+  const { state, today } = useStore()
+  const [per, setPer] = useState<Period>('7')
+  const hs = activeHabits(state)
+  const from = addDays(today, -(Number(per) - 1))
+  const rows = hs.map(h => ({ h, r: habitRatio(state, h, from, today, today), st: habitStreak(state, h, today), dots: habitDots(state, h, today, 7) }))
+  const total = pct(sumRatio(rows.map(x => x.r)))
+  return (
+    <>
+      <div className="row-between sub-head"><b>Усі справи</b><span className="muted small">тап — календар справи</span></div>
+      {!hs.length ? <div className="muted center pad">Ще немає справ — додай їх на екрані «Сьогодні».</div> : (
+        <div className="card">
+          <Segmented value={per} onChange={setPer} options={[['1', 'Сьогодні'], ['7', '7 днів'], ['30', '30 днів']]} />
+          <div className="all-pct"><b className="fire">{total != null ? `${total}%` : '—'}</b><span className="muted small">послідовність{per === '1' ? ' сьогодні' : ` за ${per} днів`}</span></div>
+          <div className="list">
+            {rows.map(({ h, r, st, dots }) => {
+              const p = pct(r)
+              return (
+                <button key={h.id} className="ah-row" onClick={() => onOpen({ type: 'habitCal', habitId: h.id })}>
+                  <Flame days={st.unit === 'weeks' ? st.count * 7 : st.count} min={20} max={28} />
+                  <div className="ah-main">
+                    <div className="ell">{h.name}</div>
+                    <div className="dots">{dots.map((d, i) => <i key={i} className={'dot ' + d} />)}<span className="muted small ah-pct">{p != null ? `${p}%` : '—'}</span></div>
+                  </div>
+                  <div className="ah-num"><b className="fire">{st.count}</b><span className="muted small">рек. {st.record}</span></div>
+                  <Icon name="chevr" size={18} color="var(--muted)" />
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+    </>
   )
 }
 

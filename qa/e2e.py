@@ -289,6 +289,130 @@ async def main():
             rec('E-18', 'Коли день стає повним, список під пальцем не зсувається (день і вечір)', all(abs(d) <= 1 and f for _, d, f in res), res)
         await case('E-18', 'Без стрибків', e18)
 
+        # E-19 Обовʼязкові справи: вмикаються в налаштуваннях справи, виділені в списку, правило «обовʼязкові + на вибір»
+        async def e19():
+            ctx, pg = await new(b, 'today', clock=datetime.datetime.fromisoformat('2026-12-01T19:30:00+02:00'))
+            T = '2026-12-01'
+            await expand(pg)
+            async def make_mand(name):
+                await pg.locator('.hrow').filter(has_text=name).locator('.hrow-body').click(); await pg.clock.run_for(400)
+                await pg.locator('.sheet-links button', has_text='Налаштування').click(); await pg.clock.run_for(400)
+                await pg.locator('.hf-row').filter(has_text='Обовʼязкова справа').locator('.switch').click()
+                await pg.locator('.hf-save').click(); await pg.clock.run_for(500)
+                await pg.go_back(); await pg.clock.run_for(500)  # закрити шторку справи
+            await make_mand('Масаж Живота')
+            st = await state(pg)
+            ok1 = st.get('mandatoryLog') == [{'from': T, 'habitId': 'h1', 'on': True}]
+            ok2 = await pg.locator('.hrow.mand').count() == 1 and await pg.locator('.hrow.mand').filter(has_text='Масаж Живота').count() == 1
+            nudge = await pg.locator('.banner.evening').inner_text() if await pg.locator('.banner.evening').count() else ''
+            ok3 = '«Масаж Живота»' in nudge and 'ранков' in nudge and 'вечірн' in nudge
+            # обовʼязкова + вечірня, але бракує ранкової «на вибір»
+            await pg.locator('.hrow').filter(has_text='Кіртан вечірній').locator('.check').click(); await pg.clock.run_for(300)
+            await pg.locator('.hrow').filter(has_text='Масаж Живота').locator('.check').click(); await pg.clock.run_for(400); await dismiss(pg)
+            ok4 = await pg.get_by_text('День зараховано').count() == 0
+            await pg.locator('.hrow').filter(has_text='Холодний душ').locator('.check').click(); await pg.clock.run_for(600); await dismiss(pg)
+            ok5 = await pg.get_by_text('День зараховано').count() >= 1
+            # друга обовʼязкова — додається, а не замінює
+            await make_mand('Спорт')
+            st = await state(pg)
+            ok6 = len(st['mandatoryLog']) == 2 and await pg.locator('.hrow.mand').count() == 2
+            ok7 = await pg.get_by_text('День зараховано').count() == 0  # «Спорт» ще не зроблено
+            rec('E-19', 'Обовʼязкові: вмикаються в справі, виділені, банер називає їх; день = обовʼязкові + «на вибір»; можна кілька',
+                all([ok1, ok2, ok3, ok4, ok5, ok6, ok7]), [ok1, ok2, ok3, ok4, ok5, ok6, ok7, nudge])
+            await ctx.close()
+        await case('E-19', 'Обовʼязкові справи', e19)
+
+        # E-20 Календар справи: відкривається, стани днів збігаються з даними, тап по дню відмічає
+        async def e20():
+            ctx, pg = await new(b, 'history', clock=datetime.datetime.fromisoformat('2026-12-01T12:00:00+02:00'))
+            await expand(pg)
+            await pg.locator('.hrow').filter(has_text='Масаж Живота').locator('.hrow-body').click(); await pg.clock.run_for(400)
+            await pg.get_by_role('button', name='Календар').click(); await pg.clock.run_for(500)
+            ok1 = await pg.locator('.topbar-title').inner_text() == 'Масаж Живота' and await pg.locator('.sheet').count() == 0
+            await pg.get_by_role('button', name='Попередній місяць').click(); await pg.clock.run_for(300)
+            st = await state(pg)
+            cells = await pg.locator('.hc-cell').evaluate_all('es => es.map(e => [e.dataset.key, e.className])')
+            mism = [(k, c) for k, c in cells if (' done' in c) != bool(st['days'].get(k, {}).get('entries', {}).get('h1', {}).get('done'))]
+            ok2 = len(cells) == 30 and not mism
+            miss = next(k for k, c in cells if 'missed' in c)
+            await pg.locator(f'.hc-cell[data-key="{miss}"]').click(); await pg.clock.run_for(400)
+            await pg.get_by_role('button', name='Відмітити ✓').click(); await pg.clock.run_for(500)
+            st = await state(pg)
+            ok3 = st['days'][miss]['entries']['h1']['done'] and 'done' in await pg.locator(f'.hc-cell[data-key="{miss}"]').get_attribute('class')
+            await pg.go_back(); await pg.clock.run_for(500)
+            ok4 = await pg.locator('.screen-overlay').count() == 0 and await pg.locator('.sheet').count() == 0
+            rec('E-20', 'Календар справи: відкривається з картки справи, дні збігаються з даними, тап по пропуску відмічає, «Назад» повертає на «Сьогодні»',
+                all([ok1, ok2, ok3, ok4]), [ok1, ok2, mism[:3], ok3, ok4])
+            await ctx.close()
+        await case('E-20', 'Календар справи', e20)
+
+        # E-21 Статистика: коротко, рік, усі справи (перемикач періоду), тап → календар
+        async def e21():
+            ctx, pg = await new(b, 'history', clock=datetime.datetime.fromisoformat('2026-12-01T12:00:00+02:00'))
+            await pg.get_by_role('button', name='Статистика').click(); await pg.clock.run_for(500)
+            g = await pg.locator('.glance').inner_text()
+            ok1 = 'у стріку' in g and 'під загрозою' in g
+            y = await pg.locator('.card.year').inner_text()
+            ok2 = 'Твій 2026' in y and await pg.locator('.yh').count() == 12 and 'NaN' not in y and 'undefined' not in y
+            vals = []
+            for per in ['Сьогодні', '30 днів', '7 днів']:
+                await pg.locator('.seg-item', has_text=per).last.click(); await pg.clock.run_for(200)
+                t = await pg.locator('.all-pct b').inner_text(); vals.append(t)
+            import re
+            ok3 = all(v == '—' or (re.fullmatch(r'\d{1,3}%', v) and 0 <= int(v[:-1]) <= 100) for v in vals)
+            ok4 = await pg.locator('.ah-row').count() == 11
+            await pg.locator('.ah-row').filter(has_text='Прогулянка').click(); await pg.clock.run_for(500)
+            ok5 = await pg.locator('.topbar-title').inner_text() == 'Прогулянка' and await pg.get_by_text('Значення · 14 днів').count() == 1
+            rec('E-21', 'Статистика: «коротко», «Твій 2026» (12 місяців, без NaN), відсоток за 1/7/30 днів, 11 справ, тап відкриває календар зі значеннями',
+                all([ok1, ok2, ok3, ok4, ok5]), [ok1, ok2, vals, ok4, ok5])
+            await ctx.close()
+        await case('E-21', 'Статистика', e21)
+
+        # E-22 Нова справа: форма з днями тижня і датою початку
+        async def e22():
+            ctx, pg = await new(b, 'today', clock=datetime.datetime.fromisoformat('2026-12-01T12:00:00+02:00'))
+            await pg.locator('.dashed').click(); await pg.clock.run_for(400)
+            ok0 = await pg.locator('.hf-save').is_disabled()
+            await pg.locator('.hf-name').fill('Тестова справа')
+            await pg.locator('.hf-day', has_text='Сб').click(); await pg.locator('.hf-day', has_text='Нд').click()
+            ok1 = await pg.get_by_text('Пн, Вт, Ср, Чт, Пт · 5 днів на тиждень').count() == 1
+            await pg.locator('.hf-date').fill('2026-12-03')
+            await pg.locator('.hf-save').click(); await pg.clock.run_for(500)
+            st = await state(pg)
+            h = next((x for x in st['habits'] if x['name'] == 'Тестова справа'), None)
+            ok2 = h and h['schedule'] == {'type': 'weekdays', 'days': [0, 1, 2, 3, 4]} and h['createdAt'] == '2026-12-03'
+            await expand(pg)
+            ok3 = await pg.locator('.hrow').filter(has_text='Тестова справа').count() == 0  # зʼявиться 3 грудня
+            # «N разів на тиждень» і повернення до днів
+            await pg.locator('.dashed').click(); await pg.clock.run_for(400)
+            await pg.get_by_text('Або N разів на тиждень').click()
+            ok4 = await pg.locator('.stepper').count() == 1 and await pg.get_by_text('3 рази на тиждень').count() == 1
+            await pg.get_by_text('Обрати конкретні дні').click()
+            ok5 = await pg.locator('.hf-day.on').count() == 7 and await pg.get_by_text('Щодня', exact=True).count() == 1
+            rec('E-22', 'Нова справа: без назви не зберегти; дні тижня кружечками; дата початку в майбутньому — справа ще не показується; «N разів на тиждень»',
+                all([ok0, ok1, ok2, ok3, ok4, ok5]), [ok0, ok1, h and (h['schedule'], h['createdAt']), ok3, ok4, ok5])
+            await ctx.close()
+        await case('E-22', 'Форма справи', e22)
+
+        # E-23 Кнопка «Додати справу» читабельна: контраст тексту з фоном ≥ 4.5 у всіх темах
+        async def e23():
+            res = {}
+            for th in ['morning', 'day', 'noon', 'evening', 'night']:
+                ctx, pg = await new(b, 'today', theme=th)
+                c = await pg.locator('.dashed').evaluate("""e => { const s = getComputedStyle(e); return [s.color, s.backgroundColor] }""")
+                res[th] = c; await ctx.close()
+            def lum(c):
+                import re
+                v = [float(x) for x in re.findall(r'[\d.]+', c)][:4]
+                rgb = [x / 255 for x in v[:3]]; rgb = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in rgb]
+                return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2], (v[3] if len(v) > 3 else 1)
+            ratios = {}
+            for th, (fg, bg) in res.items():
+                (lf, _), (lb, a) = lum(fg), lum(bg)
+                ratios[th] = round((max(lf, lb) + .05) / (min(lf, lb) + .05), 1) if a > .6 else 'прозорий'
+            rec('E-23', 'Кнопка «Додати справу» читабельна в усіх 5 темах (контраст ≥ 4.5)', all(isinstance(r, float) and r >= 4.5 for r in ratios.values()), ratios)
+        await case('E-23', 'Контраст кнопки', e23)
+
         await b.close()
 
 asyncio.run(main())

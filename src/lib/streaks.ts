@@ -214,18 +214,50 @@ export function firstDay(state: State): string | null {
 export const DEFAULT_RULES: DayRules = { morningMin: 1, eveningMin: 1, totalMin: 1, grace: true }
 export function rulesOf(state: State): DayRules { return { ...DEFAULT_RULES, ...state.settings.rules } }
 
-export interface DayNeed { morning: number; evening: number; total: number } // скільки ще бракує
+export interface DayNeed { morning: number; evening: number; total: number; mandatory: { name: string; routine: 'morning' | 'evening' }[] } // скільки ще бракує; mandatory — невиконані обовʼязкові
+
+// ───────────────────────── обовʼязкові справи ─────────────────────────
+// Повний день: у кожній рутині — усі обовʼязкові (заплановані на цей день) + мінімум «на вибір» з правил.
+// Обовʼязковість зберігається з датою — зміна не перераховує минулі дні.
+
+export function isMandatory(state: State, h: Habit, key: string): boolean {
+  if (h.schedule.type === 'perWeek') return false
+  let on = false
+  for (const e of state.mandatoryLog ?? []) if (e.habitId === h.id && cmpKey(e.from, key) <= 0) on = e.on
+  return on
+}
+
+/** Позначити справу обовʼязковою (або зняти) з дня from */
+export function setMandatory(state: State, habitId: string, on: boolean, from: string) {
+  const log = (state.mandatoryLog ?? []).filter(e => !(e.habitId === habitId && cmpKey(e.from, from) >= 0))
+  let cur = false
+  for (const e of log) if (e.habitId === habitId) cur = e.on
+  if (cur !== on) log.push({ from, habitId, on })
+  state.mandatoryLog = log
+}
+
 /** Скільки справ ще бракує до повного дня (з урахуванням того, що заплановано) */
 export function dayNeed(state: State, key: string): DayNeed {
   const r = rulesOf(state)
-  const p = dayParts(state, key)
-  const mReq = Math.min(r.morningMin, p.morningTotal)
-  const eReq = Math.min(r.eveningMin, p.eveningTotal)
-  const tReq = Math.max(mReq + eReq, Math.min(r.totalMin, p.morningTotal + p.eveningTotal))
-  const m = Math.max(0, mReq - p.morningDone)
-  const e = Math.max(0, eReq - p.eveningDone)
-  const t = Math.max(0, tReq - (p.morningDone + p.eveningDone), m + e)
-  return { morning: m, evening: e, total: t }
+  const hs = state.habits.filter(h => cmpKey(key, h.createdAt) >= 0 && (!h.archived || isDone(state, h.id, key)))
+  const part = (routine: 'morning' | 'evening', min: number) => {
+    let mandSched = 0, mandDone = 0, optSched = 0, optDone = 0
+    const missing: { name: string; routine: 'morning' | 'evening' }[] = []
+    for (const h of hs) {
+      if (h.routine !== routine) continue
+      const done = isDone(state, h.id, key)
+      const sched = isScheduled(h, key) && !h.archived && h.schedule.type !== 'perWeek'
+      if (sched && isMandatory(state, h, key)) { mandSched++; if (done) mandDone++; else missing.push({ name: h.name, routine }) }
+      else { if (sched) optSched++; if (done) optDone++ }
+    }
+    const optReq = Math.min(min, optSched)
+    return { req: mandSched + optReq, need: mandSched - mandDone + Math.max(0, optReq - optDone), done: mandDone + optDone, sched: mandSched + optSched, missing }
+  }
+  const m = part('morning', r.morningMin)
+  const e = part('evening', r.eveningMin)
+  const tReq = Math.max(m.req + e.req, Math.min(r.totalMin, m.sched + e.sched))
+  const t = Math.max(m.need + e.need, tReq - (m.done + e.done))
+  return { morning: m.need, evening: e.need, total: t, mandatory: [...m.missing, ...e.missing] }
 }
 
 export function dayStatus(state: State, key: string, today: string): DayStatus {

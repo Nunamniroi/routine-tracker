@@ -4,7 +4,7 @@ import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } 
 import { CSS } from '@dnd-kit/utilities'
 import { justDragged, markDragEnd } from '../ui/dragGuard'
 import { useStore } from '../lib/store'
-import { activeHabits, dayNeed, dayParts, globalStreak, habitStreak, isPaused, isScheduled, bestValue } from '../lib/streaks'
+import { activeHabits, dayNeed, dayParts, globalStreak, habitStreak, isPaused, isScheduled, bestValue, isMandatory } from '../lib/streaks'
 import type { Habit, Routine } from '../lib/types'
 import { DAYS, addDays, fmtDuration, humanDate, plural } from '../lib/date'
 import { Icon } from '../ui/kit'
@@ -29,6 +29,7 @@ export function HabitRow({ h, dateKey, onOpen }: { h: Habit; dateKey: string; on
   const done = !!entry?.done
   const grace = st.status === 'grace' && !done
   const best = h.kind !== 'check' ? bestValue(state, h.id) : null
+  const isPr = isMandatory(state, h, dateKey)
 
   const toggle = () => {
     if (justDragged()) return
@@ -46,12 +47,12 @@ export function HabitRow({ h, dateKey, onOpen }: { h: Habit; dateKey: string; on
   }
 
   return (
-    <div className={'hrow' + (grace ? ' grace' : '')}>
+    <div className={'hrow' + (grace ? ' grace' : '') + (isPr ? ' mand' : '')}>
       <button className={'check' + (done ? ' done' : grace ? ' grace' : '')} onClick={toggle} aria-label={done ? 'Зняти відмітку' : 'Відмітити'}>
         {done && <Icon name="check" size={16} color="var(--on-accent)" />}
       </button>
       <button className="hrow-body" onClick={() => { if (!justDragged()) onOpen({ type: 'value', habitId: h.id, key: dateKey }) }}>
-        <div className="hrow-name">{h.name}</div>
+        <div className="hrow-name">{isPr && <Icon name="star" size={15} color="var(--fire)" className="prio-star" />}{h.name}</div>
         <div className={'hrow-meta' + (grace ? ' grace' : '')}>
           {grace ? <Icon name="heart" size={15} color="var(--grace)" /> : <Flame days={st.unit === 'weeks' ? st.count * 7 : st.count} min={18} max={32} active={done} />}
           <span>{meta}</span>
@@ -189,9 +190,13 @@ export function Today({ onOpen }: { onOpen: (o: Overlay) => void }) {
   const showEveningNudge = !paused && !g.todayFull && hour >= 18 && need.total > 0
   // банер є лише там, де до заповнення дня вже висіло попередження (вечір або «вчора неповний»)
   const bannerSlot = hour >= 18 || g.prevPartial
-  const needParts: string[] = []
-  if (need.morning) needParts.push(`${need.morning} ${plural(need.morning, ['ранкова', 'ранкові', 'ранкових'])}`)
-  if (need.evening) needParts.push(`${need.evening} ${plural(need.evening, ['вечірня', 'вечірні', 'вечірніх'])}`)
+  const needParts: string[] = need.mandatory.map(x => `«${x.name}»`)
+  const mM = need.mandatory.filter(x => x.routine === 'morning').length
+  const mE = need.mandatory.length - mM
+  const optM = need.morning - mM, optE = need.evening - mE
+  const and = needParts.length ? 'ще ' : ''
+  if (optM) needParts.push(`${and}${optM} ${plural(optM, ['ранкова', 'ранкові', 'ранкових'])}`)
+  if (optE) needParts.push(`${and}${optE} ${plural(optE, ['вечірня', 'вечірні', 'вечірніх'])}`)
   const extra = need.total - need.morning - need.evening
   if (extra > 0) needParts.push(needParts.length ? `ще ${extra} ${extra === 1 ? 'будь-яка' : 'будь-які'}` : `${extra} ${plural(extra, ['справа', 'справи', 'справ'])}`)
   const order: Routine[] = eveningFirst ? ['evening', 'morning'] : ['morning', 'evening']

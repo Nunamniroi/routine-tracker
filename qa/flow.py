@@ -96,11 +96,12 @@ async def main():
         await pg.locator('.tab').nth(0).click(); await pg.wait_for_timeout(300)
         await pg.get_by_text('Додати справу').last.click(); await pg.wait_for_timeout(400)
         await pg.locator('.screen-overlay input').first.fill('Читання')
-        await pg.locator('.screen-overlay').get_by_text('Дні тижня').click(); await pg.wait_for_timeout(200)
+        for d in ['Вт', 'Чт', 'Сб', 'Нд']: await pg.locator('.hf-day', has_text=d).click()
+        await pg.wait_for_timeout(200)
         await pg.screenshot(path=f'{OUT}/habit_new.png', full_page=False)
-        await pg.locator('.screen-overlay').get_by_text('Зберегти').click(); await pg.wait_for_timeout(500)
+        await pg.locator('.hf-save').click(); await pg.wait_for_timeout(500)
         st = await state(pg); h = [h for h in st['habits'] if h['name']=='Читання']
-        ok('habit created', len(h)==1, str(h[0]['schedule'] if h else ''))
+        ok('habit created', len(h)==1 and h[0]['schedule'] == {'type': 'weekdays', 'days': [0, 2, 4]}, str(h[0]['schedule'] if h else ''))
         await pg.screenshot(path=f'{OUT}/today_after_new.png', full_page=True)
         # 9. правила
         await pg.locator('.page-head .icon-btn').first.click(); await pg.wait_for_timeout(400)

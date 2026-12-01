@@ -8,6 +8,7 @@ import { ValueSheet } from './screens/ValueSheet'
 import { Timer } from './screens/Timer'
 import { AbstainDaySheet, AbstainDetail, AbstainEdit, AbstainScreen, RelapseSheet } from './screens/Abstain'
 import { Stats } from './screens/Stats'
+import { HabitCal } from './screens/HabitCal'
 import { DayEdit } from './screens/DayEdit'
 import { HabitEdit, PauseSheet, SettingsScreen } from './screens/Settings'
 import { AchievementsScreen, Celebration } from './screens/Achievements'
@@ -24,6 +25,7 @@ export type Overlay =
   | { type: 'abstainDay'; id: string; day: number } // day — північ обраного дня (ms)
   | { type: 'pause' }
   | { type: 'abstain'; id: string }
+  | { type: 'habitCal'; habitId: string }
 
 type Tab = 'today' | 'abstain' | 'ach' | 'stats'
 
@@ -131,12 +133,17 @@ function Shell() {
           case 'settings': return <div key={i} style={style}><SettingsScreen onClose={close} onOpen={open} /></div>
           case 'habit': return <div key={i} style={style}><HabitEdit habitId={o.habitId} onClose={close} /></div>
           case 'abstain': return <div key={i} style={style}><AbstainDetail id={o.id} onClose={close} onOpen={open} /></div>
+          case 'habitCal': return <div key={i} style={style}><HabitCal habitId={o.habitId} onClose={close} onOpen={open} /></div>
           case 'day': return <div key={i} style={style}><DayEdit dateKey={o.key} onClose={close} /></div>
           case 'timer': return <div key={i} style={style}><Timer habitId={o.habitId} dateKey={o.key} onClose={() => setStack(s => s.filter(x => x !== o && x.type !== 'value'))} /></div>
           default: return null
         }
       })}
-      {top?.type === 'value' && <ValueSheet habitId={top.habitId} dateKey={top.key} onClose={close} onOpen={o => setStack(s => (o.type === 'timer' ? [...s.slice(0, -1), o] : [...s, o]))} />}
+      {top?.type === 'value' && <ValueSheet habitId={top.habitId} dateKey={top.key} onClose={close} onOpen={o => setStack(s => {
+        const prev = s[s.length - 2]
+        if (o.type === 'habitCal' && prev?.type === 'habitCal' && prev.habitId === o.habitId) return s.slice(0, -1) // уже з календаря
+        return o.type === 'timer' || o.type === 'habitCal' ? [...s.slice(0, -1), o] : [...s, o]
+      })} />}
       {top?.type === 'abstainDay' && <AbstainDaySheet id={top.id} day={top.day} onClose={close} onOpen={open} />}
       {top?.type === 'relapse' && <RelapseSheet id={top.id} past={top.past} presetAt={top.at} onClose={close} onToast={(text, undo) => setToast({ text, undo })} />}
       {top?.type === 'abstainEdit' && <AbstainEdit id={top.id} onClose={close} />}

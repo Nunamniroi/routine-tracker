@@ -70,7 +70,10 @@ export function ValueSheet({ habitId, dateKey, onClose, onOpen }: { habitId: str
       {h.kind !== 'check' && entry?.done && (
         <button className="btn ghost danger" onClick={() => { setEntry(dateKey, h.id, null); onClose() }}>Зняти відмітку</button>
       )}
-      <button className="link muted center-block" onClick={() => onOpen({ type: 'habit', habitId: h.id })}><Icon name="edit" size={14} /> Налаштування справи</button>
+      <div className="row-between sheet-links">
+        <button className="link muted" onClick={() => onOpen({ type: 'habitCal', habitId: h.id })}><Icon name="cal" size={14} /> Календар</button>
+        <button className="link muted" onClick={() => onOpen({ type: 'habit', habitId: h.id })}><Icon name="edit" size={14} /> Налаштування</button>
+      </div>
     </Sheet>
   )
 }
