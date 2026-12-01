@@ -26,7 +26,7 @@ const PAL: [string, string, string, string][] = [
   ['#FFB547', '#FF7A22', '#E9501A', '#FFD45A'], // 3 — ядро
   ['#FFBF3F', '#FF7417', '#E84716', '#FFDC62'], // 7 — три язики
   ['#FFD54A', '#FF7A12', '#E5401A', '#FFE680'], // 14 — п'ять язиків, сяйво
-  ['#FFE04F', '#FF6A0E', '#D8301A', '#FFF1A0'], // 30 — багаття на полінах
+  ['#FFE04F', '#FF6A0E', '#D8301A', '#FFF1A0'], // 30 — сім язиків і жар під полум'ям
   ['#FFF06A', '#FF8A12', '#E2401A', '#9BE3FF'], // 60 — синє гаряче ядро
   ['#FFF59A', '#FF9A1A', '#FF3D2E', '#B8ECFF'], // 100 — вогнище з ореолом
 ]
@@ -49,6 +49,9 @@ export function Flame({ days, min, max, active = true }: { days: number; min: nu
           <radialGradient id={'c' + id} cx=".5" cy=".78" r=".65">
             <stop offset="0" stopColor={st >= 6 ? '#FFFFFF' : core} /><stop offset={st >= 6 ? '.45' : '1'} stopColor={st >= 6 ? core : top} />{st >= 6 && <stop offset="1" stopColor={top} />}
           </radialGradient>
+          <radialGradient id={'p' + id} cx=".5" cy=".5" r=".5">
+            <stop offset="0" stopColor={st >= 6 ? '#FFE27A' : '#FF8A2A'} stopOpacity=".95" /><stop offset=".6" stopColor="#FF5A14" stopOpacity=".55" /><stop offset="1" stopColor="#FF3D14" stopOpacity="0" />
+          </radialGradient>
           <linearGradient id={'h' + id} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0" stopColor="#FFE680" /><stop offset=".5" stopColor="#FF9A3C" stopOpacity=".5" /><stop offset="1" stopColor="#FFE680" />
           </linearGradient>
@@ -58,15 +61,9 @@ export function Flame({ days, min, max, active = true }: { days: number; min: nu
           <path d={P.main} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" style={{ color: 'var(--muted)' }} />
         ) : (
           <>
-            {st >= 5 && (
-              <g className="logs">
-                <rect x="5.5" y="25.6" width="21" height="3.6" rx="1.8" fill="#7A3F22" transform="rotate(10 16 27.4)" />
-                <rect x="5.5" y="25.6" width="21" height="3.6" rx="1.8" fill="#9A5530" transform="rotate(-10 16 27.4)" />
-                <circle cx="6.6" cy="25.6" r="1.6" fill="#D9955E" /><circle cx="25.4" cy="25.6" r="1.6" fill="#D9955E" />
-              </g>
-            )}
-            <g className="flame-body" transform={st >= 5 ? 'translate(2.4 -0.6) scale(.85)' : undefined}>
-              {st >= 7 && <><path className="t fl" d={P.farL} fill={`url(#g${id})`} /><path className="t fr" d={P.farR} fill={`url(#g${id})`} /></>}
+            {st >= 5 && <ellipse className="pool" cx="16" cy="29.2" rx={st >= 7 ? 13 : 11.5} ry="2.4" fill={`url(#p${id})`} />}
+            <g className="flame-body">
+              {st >= 5 && <><path className="t fl" d={P.farL} fill={`url(#g${id})`} /><path className="t fr" d={P.farR} fill={`url(#g${id})`} /></>}
               {st >= 4 && <><path className="t hl" d={P.highL} fill={`url(#g${id})`} /><path className="t hr" d={P.highR} fill={`url(#g${id})`} /></>}
               {st >= 3 && <><path className="t ll" d={P.lowL} fill={`url(#g${id})`} /><path className="t lr" d={P.lowR} fill={`url(#g${id})`} /></>}
               <path className="t m" d={P.main} fill={`url(#g${id})`} />
@@ -77,7 +74,9 @@ export function Flame({ days, min, max, active = true }: { days: number; min: nu
         )}
         {Array.from({ length: sparks }, (_, i) => {
           const pos = [[25, 6], [7.5, 5], [27.5, 12], [4.5, 11], [20, 1.5]][i]
-          return <circle key={i} className={'spark sp' + i} cx={pos[0]} cy={pos[1]} r={i % 2 ? 0.8 : 1} fill={top} />
+          return st >= 7 && i % 2 === 0
+            ? <path key={i} className={'spark sp' + i} d={`M${pos[0]} ${pos[1] - 2}Q${pos[0] + .3} ${pos[1] - .3} ${pos[0] + 2} ${pos[1]} ${pos[0] + .3} ${pos[1] + .3} ${pos[0]} ${pos[1] + 2} ${pos[0] - .3} ${pos[1] + .3} ${pos[0] - 2} ${pos[1]} ${pos[0] - .3} ${pos[1] - .3} ${pos[0]} ${pos[1] - 2}Z`} fill="#FFF3B0" />
+            : <circle key={i} className={'spark sp' + i} cx={pos[0]} cy={pos[1]} r={i % 2 ? 0.8 : 1} fill={top} />
         })}
       </svg>
     </span>

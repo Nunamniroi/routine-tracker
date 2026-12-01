@@ -351,3 +351,5 @@ html[data-theme="evening"] .sheet, html[data-theme="night"] .sheet { background:
 .card.abst .big-num.d4 { font-size: 27px; }
 .card.abst .abst-side { min-width: 0; }
 .new-flame { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--fire); margin: -4px 0 4px; }
+.flame .pool { animation: pool 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 50%; }
+@keyframes pool { 50% { transform: scaleX(1.08); opacity: .8 } }
