@@ -802,8 +802,8 @@ async def main():
             # №18
             await pg.locator('.tab', has_text='Сьогодні').click(); await pg.wait_for_timeout(300)
             await pg.locator('.page-head .icon-btn').first.click(); await pg.wait_for_timeout(400)
-            ff = await pg.locator('.group-title').first.evaluate('e => getComputedStyle(e).fontFamily')
-            res['№18 заголовки налаштувань як у формі'] = 'monospace' in ff
+            ff = await pg.locator('.group-title').first.evaluate("e => { const c = getComputedStyle(e); return [c.fontFamily.split(',')[0], c.fontSize, c.textTransform] }")
+            res['№18 заголовки налаштувань як у формі (шрифт застосунку, 12 px, великими)'] = ff == ['Onest', '12px', 'uppercase']
             await pg.go_back(); await pg.wait_for_timeout(300)
             # №19 олівець у свайпі
             await hswipe(pg, pg.locator('.hrow-wrap').filter(has_text='Прогулянка'), wait=pg.wait_for_timeout)
@@ -1004,6 +1004,36 @@ async def main():
             await ctx.close()
             rec('E-43', 'Нова версія сервіс-воркера: сторінка перезапускається одразу після старту, один раз', all(v is True for v in res.values()), res)
         await case('E-43', 'Оновлення версії', e43)
+
+        # E-44 Типографіка: один шрифт тексту, розміри лише зі шкали, однакові поля форми, рівні назви в «Усі справи»
+        async def e44():
+            res = {}; bad = set()
+            SCALE = {'12px', '14px', '16px', '18px', '22px', '30px'}
+            JS = """() => { const r = []; document.querySelectorAll('body *').forEach(e => { if (e.closest('.badge-medal, .medal')) return; if (/^[+−✓▶×-]$/.test(e.textContent.trim())) return; if ([...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && e.getClientRects().length) { const c = getComputedStyle(e); r.push([c.fontFamily.split(',')[0].replace(/"/g, ''), c.fontSize, e.className + ' «' + e.textContent.trim().slice(0, 20) + '»']) } }); return r }"""
+            async def scan(where):
+                for fam, size, who in await pg.evaluate(JS):
+                    if fam == 'Unbounded': continue
+                    if fam != 'Onest' or size not in SCALE: bad.add(f'{where}: {fam} {size} {who}')
+            ctx, pg = await new(b, 'history'); await expand(pg); await scan('Сьогодні')
+            for i, n in [(1, 'Не роблю'), (2, 'Досягнення'), (3, 'Статистика')]:
+                await pg.locator('.tab').nth(i).click(); await pg.wait_for_timeout(400); await dismiss(pg); await scan(n)
+            xs = await pg.evaluate("() => [...document.querySelectorAll('.ah-row .ah-main')].map(e => Math.round(e.getBoundingClientRect().left))")
+            res['«Усі справи»: назви з одного краю'] = len(set(xs)) == 1 and len(xs) > 3
+            await pg.locator('.tab').nth(0).click(); await pg.wait_for_timeout(300)
+            await pg.locator('.page-head .icon-btn').first.click(); await pg.wait_for_timeout(400); await scan('Налаштування')
+            await pg.go_back(); await pg.wait_for_timeout(300); await expand(pg)
+            await open_settings(pg, 'Прогулянка', pg.wait_for_timeout); await scan('Форма справи')
+            fields = await pg.evaluate("() => [...document.querySelectorAll('.hf input')].map(e => { const c = getComputedStyle(e); return [c.fontSize, c.paddingLeft, c.borderTopWidth] })")
+            res['поля форми однакові (назва, одиниця, дата)'] = len(fields) == 3 and len({tuple(f) for f in fields}) == 1
+            await pg.get_by_text('Додати ціль').click(); await pg.wait_for_timeout(300)
+            f2 = await pg.evaluate("() => [...document.querySelectorAll('.hf input')].map(e => getComputedStyle(e).fontSize + ' ' + getComputedStyle(e).paddingLeft)")
+            res['поле цілі таке саме'] = len(set(f2)) == 1
+            hint = await pg.evaluate("() => { const r = document.querySelector('.hf-row'); const t = r.querySelector('.list-main > div'), h = r.querySelector('.hf-hint'); return Math.round(h.getBoundingClientRect().left - t.getBoundingClientRect().left) }")
+            res['підказка в рядку вирівняна з назвою'] = hint == 0
+            await ctx.close()
+            res['текст лише шрифтом застосунку й розмірами зі шкали'] = not bad
+            rec('E-44', 'Типографіка: Onest + шкала 12/14/16/18/22/30, без моноширинного; поля форми однакові; назви в «Усі справи» рівно', all(res.values()), [sorted(bad)[:8], res])
+        await case('E-44', 'Типографіка', e44)
 
         await b.close()
 

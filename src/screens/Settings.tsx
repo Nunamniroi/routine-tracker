@@ -295,7 +295,7 @@ export function HabitEdit({ habitId, onClose }: { habitId: string | null; onClos
         {h.kind === 'time' && <>
           <Segmented value={h.timerMode ?? 'both'} onChange={(v: TimerMode) => p({ timerMode: v })} options={[['timer', 'Таймер'], ['manual', 'Вручну'], ['both', 'Обидва']]} />
         </>}
-        {h.kind === 'number' && <input className="input" value={h.unit ?? ''} placeholder="Одиниця: км, повтори, сторінки…" onChange={e => p({ unit: e.target.value })} />}
+        {h.kind === 'number' && <input className="input hf-field" value={h.unit ?? ''} placeholder="Одиниця: км, повтори, сторінки…" onChange={e => p({ unit: e.target.value })} />}
 
         {h.kind !== 'check' && <>
           <Sec title="Ціль на день" />
@@ -307,7 +307,7 @@ export function HabitEdit({ habitId, onClose }: { habitId: string | null; onClos
           ) : (
             h.kind === 'time'
               ? <DurationInput value={goalText} onChange={setGoalText} autoFocus={!goalText} label="Ціль на день" />
-              : <input className="input" inputMode="decimal" value={goalText} placeholder="Ціль — наприклад, 5" onChange={e => setGoalText(e.target.value)} autoFocus={!goalText} />
+              : <input className="input hf-field" inputMode="decimal" value={goalText} placeholder="Ціль — наприклад, 5" onChange={e => setGoalText(e.target.value)} autoFocus={!goalText} />
           )}
           {showErr && goalErr && !(h.kind === 'time' && goalVal == null) && <div className="field-error" role="alert">{goalErr}</div>}
           <div className="hf-row"><div className="list-main"><div>Значення обовʼязкове</div><div className="hf-hint">вимкнено — галочка без цифри теж рахується</div></div>
@@ -333,7 +333,7 @@ export function HabitEdit({ habitId, onClose }: { habitId: string | null; onClos
         </>}
 
         <Sec title="Дата початку" />
-        <input className="input hf-date" type="date" value={h.createdAt} onChange={e => e.target.value && p({ createdAt: e.target.value })} />
+        <input className="input hf-field hf-date" type="date" value={h.createdAt} onChange={e => e.target.value && p({ createdAt: e.target.value })} />
         <div className="hf-hint">Статистика рахується з цього дня. Можна обрати майбутню дату — справа зʼявиться тоді.</div>
 
         <button className="btn primary hf-save" onClick={save}>{ex ? 'Зберегти' : 'Додати справу'}</button>
