@@ -237,7 +237,9 @@ export function parseDuration(s: string): number | null {
   const parts = s.split(':').map(Number)
   if (parts.some(isNaN)) return null
   if (parts.length === 1) return Math.round(parts[0] * 60)
-  if (parts.length === 2) return parts[0] * 60 + parts[1]
+  // секунди (і хвилини в г:хв:с) понад 59 — помилка введення, а не «7:75 = 8:15»
+  if (parts.length === 2) return parts[1] > 59 ? null : parts[0] * 60 + parts[1]
+  if (parts[1] > 59 || parts[2] > 59) return null
   return parts[0] * 3600 + parts[1] * 60 + parts[2]
 }
 
@@ -257,7 +259,8 @@ function splitDuration(v: string): [string, string] {
 
 /**
  * Тривалість двома полями «хв» і «с» з цифровою клавіатурою (на Android у цифровій клавіатурі немає «:»).
- * Працює з тим самим рядком, що й раніше: віддає «7:05», порожнє — «», некоректне (секунди > 59) — «».
+ * Працює з тим самим рядком, що й раніше: віддає «7:05», порожнє — «», некоректне (секунди > 59) — як є, «7:75»:
+ * parseDuration його не приймає, тож форма показує помилку, а не вважає поле порожнім.
  */
 export function DurationInput({ value, onChange, size = 'md', autoFocus, label = 'Тривалість' }: {
   value: string; onChange: (v: string) => void; size?: 'big' | 'md' | 'sm'; autoFocus?: boolean; label?: string
@@ -268,7 +271,7 @@ export function DurationInput({ value, onChange, size = 'md', autoFocus, label =
   const bad = sec !== '' && Number(sec) > 59
   const emit = (nm: string, ns: string) => {
     setParts([nm, ns])
-    const out = !nm && !ns ? '' : Number(ns) > 59 ? '' : `${nm || '0'}:${(ns || '0').padStart(2, '0')}`
+    const out = !nm && !ns ? '' : `${nm || '0'}:${(ns || '0').padStart(2, '0')}`
     last.current = out
     onChange(out)
   }

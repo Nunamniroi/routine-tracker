@@ -865,6 +865,30 @@ async def main():
             rec('E-38', 'Пошкоджена копія: повідомлення «Не вдалося прочитати файл», дані й екран цілі після перезапуску', all(res.values()), res)
         await case('E-38', 'Пошкоджена копія', e38)
 
+        # E-39 Ціль часової справи з секундами > 59 не стирається (QA №2)
+        async def e39():
+            res = {}
+            ctx, pg = await new(b, 'today'); await expand(pg)
+            goal = lambda st: [h.get('goal') for h in st['habits'] if h['name'] == 'Стояння на цвяхах'][0]
+            await open_settings(pg, 'Стояння на цвяхах', pg.wait_for_timeout)
+            sec = pg.locator('input[aria-label="Ціль на день: секунди"]')
+            await sec.fill('75'); await pg.locator('.hf-save').click(); await pg.wait_for_timeout(400)
+            errs = await pg.locator('.field-error').all_inner_texts()
+            res['форма лишилась відкритою'] = await pg.locator('.hf-save').count() == 1
+            res['одна помилка про секунди'] = errs == ['Секунди — від 0 до 59']
+            res['ціль 7 хв не змінилась'] = goal(await state(pg)) == 420
+            # «Назад» → «Зберегти» теж не зберігає некоректне
+            await pg.evaluate('window.__noAuto = true')
+            await pg.go_back(); await pg.wait_for_timeout(400)
+            await pg.locator('.confirm').get_by_role('button', name='Зберегти').click(); await pg.wait_for_timeout(400)
+            res['«Назад» → «Зберегти»: форма відкрита, ціль та сама'] = await pg.locator('.hf-save').count() == 1 and goal(await state(pg)) == 420
+            await pg.evaluate('window.__noAuto = false')
+            await sec.fill('30'); await pg.locator('.hf-save').click(); await pg.wait_for_timeout(400)
+            res['7:30 зберігається як 450 с'] = goal(await state(pg)) == 450 and await pg.locator('.hf-save').count() == 0
+            await ctx.close()
+            rec('E-39', 'Ціль з секундами > 59: форма не зберігається, одна помилка біля поля, ціль не стирається (і через «Назад» → «Зберегти»)', all(res.values()), [res, errs])
+        await case('E-39', 'Ціль з секундами > 59', e39)
+
         await b.close()
 
 asyncio.run(main())

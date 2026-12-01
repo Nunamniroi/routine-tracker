@@ -231,6 +231,7 @@ export function HabitEdit({ habitId, onClose }: { habitId: string | null; onClos
   const goalVal = goalText.trim() ? (h.kind === 'time' ? parseDuration(goalText) : Number(goalText.replace(',', '.'))) : undefined
   const nameErr = !h.name.trim() ? 'Введи назву справи' : ''
   const daysErr = h.schedule.type === 'weekdays' && !days.length ? 'Обери хоча б один день' : ''
+  // для часу goalVal == null — секунди > 59: помилку вже показує саме поле, тут лише не даємо зберегти
   const goalErr = h.kind !== 'check' && goalText.trim() && (goalVal == null || isNaN(goalVal) || goalVal <= 0)
     ? (h.kind === 'time' ? 'Ціль має бути більшою за нуль' : 'Ціль — число більше нуля, наприклад 5') : ''
   const valid = !nameErr && !daysErr && !goalErr
@@ -305,7 +306,7 @@ export function HabitEdit({ habitId, onClose }: { habitId: string | null; onClos
               ? <DurationInput value={goalText} onChange={setGoalText} autoFocus={!goalText} label="Ціль на день" />
               : <input className="input" inputMode="decimal" value={goalText} placeholder="Ціль — наприклад, 5" onChange={e => setGoalText(e.target.value)} autoFocus={!goalText} />
           )}
-          {showErr && goalErr && <div className="field-error" role="alert">{goalErr}</div>}
+          {showErr && goalErr && !(h.kind === 'time' && goalVal == null) && <div className="field-error" role="alert">{goalErr}</div>}
           <div className="hf-row"><div className="list-main"><div>Значення обовʼязкове</div><div className="hf-hint">вимкнено — галочка без цифри теж рахується</div></div>
             <Switch on={!!h.valueRequired} onChange={v => p({ valueRequired: v })} /></div>
         </>}
