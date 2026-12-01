@@ -81,7 +81,7 @@ async def main():
             await manual_time(pg, 'Стояння на цвяхах', pg.wait_for_timeout)
             await pg.locator('.sheet input').first.fill('7'); await pg.get_by_text('Зберегти', exact=True).click(); await pg.wait_for_timeout(400)
             st = await state(pg); v = st['days'][T]['entries'].get('h2', {}).get('value')
-            rec('E-03', 'Число без двокрапки = хвилини (7 → 7:00)', v == 420, v)
+            rec('E-03', 'Поле «хв»: 7 → 7:00', v == 420, v)
             await pg.locator('.hrow').filter(has_text='Прогулянка').locator('.pill').click(); await pg.wait_for_timeout(300)
             await pg.locator('.sheet input').first.fill('2,5'); await pg.get_by_text('Зберегти', exact=True).click(); await pg.wait_for_timeout(400)
             st = await state(pg); v = st['days'][T]['entries'].get('h8', {}).get('value')
@@ -489,7 +489,7 @@ async def main():
             await pg.go_back(); await pg.wait_for_timeout(400)
             await manual_time(pg, 'Холодний душ', pg.wait_for_timeout)
             res['Холодний душ'] = await pg.evaluate("document.activeElement && document.activeElement.tagName")
-            ok_sheet = await pg.locator('.sheet input').count() == 1
+            ok_sheet = await pg.locator('.sheet input').count() == 2  # хв і с
             await pg.go_back(); await pg.wait_for_timeout(400)
             rec('E-25', 'Шторка справи (число; час — через «Ввести час вручну» з таймера) відкривається без клавіатури', all(v != 'INPUT' for v in res.values()) and ok_sheet, res)
             await ctx.close()
@@ -592,6 +592,113 @@ async def main():
                 all([ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8]), [ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8])
             await ctx.close()
         await case('E-28', 'Збої сховища', e28)
+
+        # E-29 Нагадування: банер з'являється в час із налаштувань; вимкнене — банера немає (аудит №2)
+        async def e29():
+            res = {}
+            async def at(t, extra=''):
+                ctx, pg = await new(b, 'today', clock=datetime.datetime.fromisoformat(f'2026-12-01T{t}:00+02:00'), extra=extra)
+                return ctx, pg
+            ctx, pg = await at('08:30'); res['08:30 до ранку'] = await pg.locator('.banner.evening').count() == 0; await ctx.close()
+            ctx, pg = await at('09:10')
+            res['09:10 ранок'] = await pg.get_by_text('Сьогодні ще нічого не відмічено').count() == 1
+            await expand(pg); await pg.locator('.hrow').filter(has_text='Масаж Живота').locator('.check').click(); await pg.clock.run_for(400)
+            res['після відмітки банер лишається на місці'] = await pg.get_by_text('День ще не зараховано').count() == 1
+            await ctx.close()
+            ctx, pg = await at('10:00', "s.settings.remindMorning.on = false"); res['ранок вимкнено'] = await pg.locator('.banner.evening').count() == 0; await ctx.close()
+            ctx, pg = await at('21:10', "s.settings.remindMorning.on = false"); res['21:10 вечір'] = await pg.locator('.banner.evening').count() == 1; await ctx.close()
+            ctx, pg = await at('21:10', "s.settings.remindMorning.on = false; s.settings.remindEvening.on = false"); res['обидва вимкнено'] = await pg.locator('.banner.evening').count() == 0
+            await pg.locator('.page-head .icon-btn').first.click(); await pg.clock.run_for(400)
+            res['без примітки про push'] = await pg.get_by_text('Push-сповіщення').count() == 0
+            await ctx.close()
+            rec('E-29', 'Нагадування: ранковий і вечірній банер з часу з налаштувань; вимкнений — без банера; службової примітки немає', all(res.values()), res)
+        await case('E-29', 'Нагадування за часом', e29)
+
+        # E-30 Відмітка: зона натискання 48×48 (аудит №3)
+        async def e30():
+            ctx, pg = await new(b, 'today')
+            await expand(pg)
+            chk = pg.locator('.hrow').filter(has_text='Масаж Живота').locator('.check')
+            await chk.scroll_into_view_if_needed()
+            bx = await chk.bounding_box(); cx, cy = bx['x'] + bx['width'] / 2, bx['y'] + bx['height'] / 2
+            hits = await pg.evaluate("([x, y]) => [[-23,0],[23,0],[0,-23],[0,23],[-16,-16],[16,16]].map(([dx, dy]) => !!document.elementFromPoint(x + dx, y + dy)?.closest('.check'))", [cx, cy])
+            await pg.mouse.click(cx + 21, cy); await pg.wait_for_timeout(400)
+            st = await state(pg)
+            ok = all(hits) and st['days'].get(tkey(), {}).get('entries', {}).get('h1', {}).get('done')
+            rec('E-30', 'Кружечок відмітки: зона натискання 48×48 (влучання за 23 px від центру зараховується)', ok, hits)
+            await ctx.close()
+        await case('E-30', 'Зона відмітки', e30)
+
+        # E-31 Час двома полями «хв» і «с», цифрова клавіатура, помилка біля поля (аудит №5)
+        async def e31():
+            ctx, pg = await new(b, 'today')
+            T = tkey(); await expand(pg); res = {}
+            await manual_time(pg, 'Стояння на цвяхах', pg.wait_for_timeout)
+            mins, secs = pg.get_by_label('Час: хвилини'), pg.get_by_label('Час: секунди')
+            res['цифрова клавіатура'] = await mins.get_attribute('inputmode') == 'numeric' and await secs.get_attribute('inputmode') == 'numeric'
+            await secs.fill('75'); await pg.wait_for_timeout(100)
+            res['секунди > 59 — помилка біля поля, зберегти не можна'] = await pg.get_by_text('Секунди — від 0 до 59').count() == 1 and await pg.get_by_role('button', name='Зберегти', exact=True).is_disabled()
+            await pg.get_by_role('button', name='5 хвилин', exact=True).click(); await pg.wait_for_timeout(100)
+            res['чип 5 хвилин → 5 / пусто'] = await mins.input_value() == '5' and await secs.input_value() == ''
+            await mins.fill('7'); await secs.fill('30'); await pg.get_by_role('button', name='Зберегти', exact=True).click(); await pg.wait_for_timeout(400)
+            st = await state(pg); res['7 хв 30 с = 450 с'] = st['days'][T]['entries']['h2'].get('value') == 450
+            # ціль у формі справи
+            await hswipe(pg, pg.locator('.hrow-wrap').filter(has_text='Холодний душ'), wait=pg.wait_for_timeout)
+            await pg.locator('.hrow-wrap').filter(has_text='Холодний душ').get_by_role('button', name='Налаштування справи').click(); await pg.wait_for_timeout(400)
+            await pg.get_by_text('Додати ціль').click()
+            await pg.get_by_label('Ціль на день: хвилини').fill('3'); await pg.get_by_label('Ціль на день: секунди').fill('5')
+            await pg.locator('.hf-save').click(); await pg.wait_for_timeout(400)
+            st = await state(pg); res['ціль 3:05 = 185 с'] = next(h for h in st['habits'] if h['name'] == 'Холодний душ').get('goal') == 185
+            # редагування дня
+            await pg.get_by_role('button', name='Відмітити вчора').click(); await pg.wait_for_timeout(400)
+            await pg.get_by_label('Медитація ранкова: хвилини').fill('12'); await pg.get_by_text('Зберегти день').click(); await pg.wait_for_timeout(400)
+            st = await state(pg); y = sorted(st['days'])[-2] if len(st['days']) > 1 else None
+            res['редагування дня 12 хв'] = any(d['entries'].get('h5', {}).get('value') == 720 for k, d in st['days'].items() if k != T)
+            rec('E-31', 'Час: поля «хв» і «с» з цифровою клавіатурою; секунди > 59 — помилка біля поля; працює в шторці, формі й редагуванні дня', all(res.values()), res)
+            await ctx.close()
+        await case('E-31', 'Час двома полями', e31)
+
+        # E-32 Контраст світлих тем: текст ≥ 4.5:1 (великий ≥ 3:1) у ключових місцях (аудит №4)
+        async def e32():
+            JS = """() => { const parse = c => { let v = (c.match(/[\\d.]+/g) || []).map(Number); if (c.startsWith('color(')) v = [v[0]*255, v[1]*255, v[2]*255, v[3] ?? 1]; return { r: v[0], g: v[1], b: v[2], a: v.length > 3 ? v[3] : 1 } }
+              const lum = c => { const f = x => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b) }
+              const over = (t, u) => ({ r: t.r * t.a + u.r * (1 - t.a), g: t.g * t.a + u.g * (1 - t.a), b: t.b * t.a + u.b * (1 - t.a), a: 1 })
+              const bg = e => { const L = []; for (let p = e; p; p = p.parentElement) { const c = parse(getComputedStyle(p).backgroundColor); if (c.a > 0) { L.push(c); if (c.a >= .99) break } }
+                const h = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(); const n = parseInt(h.slice(1), 16); let b = { r: n >> 16 & 255, g: n >> 8 & 255, b: n & 255, a: 1 }
+                for (let i = L.length - 1; i >= 0; i--) b = over(L[i], b); return b }
+              const out = {}; for (const [name, sel] of Object.entries({ 'Відмітити вчора': '.page-head .link', 'Сьогодні 1 з 1': '.sec-count .ok-t', 'пріоритетних': '.sec-prio', 'Ранок 1/1': '.part.ok-m', 'Додати справу': '.dashed' })) {
+                const e = document.querySelector(sel); if (!e) { out[name] = 'нема'; continue } const s = getComputedStyle(e); const b = bg(e); const f = over(parse(s.color), b)
+                const x = lum(f), y = lum(b); out[name] = Math.round((Math.max(x, y) + .05) / (Math.min(x, y) + .05) * 10) / 10 } return out }"""
+            res = {}
+            for th in ['morning', 'day', 'noon']:
+                ctx, pg = await new(b, 'history', theme=th, clock=datetime.datetime.fromisoformat('2026-12-01T12:00:00+02:00'), extra="s.mandatoryLog=[{from:'2026-10-01',habitId:'h1',on:true}]")
+                await expand(pg)
+                res[th] = await pg.evaluate(JS)
+                await pg.locator('.hrow').filter(has_text='Масаж Живота').locator('.hrow-body').click(); await pg.wait_for_timeout(400)
+                res[th]['виконано (календар)'] = await pg.evaluate("() => { const e = document.querySelector('.hc-cell.done'); const s = getComputedStyle(e); return s.color + ' / ' + s.backgroundColor }")
+                await ctx.close()
+            nums = [v for o in res.values() for k, v in o.items() if isinstance(v, float)]
+            dark = all('rgb(255, 255, 255)' not in o['виконано (календар)'].split(' / ')[0] for o in res.values())
+            rec('E-32', 'Світлі теми: посилання, зелений/помаранчевий текст, підписи рутин — контраст ≥ 4.5; на помаранчевих клітинках темний текст', all(x >= 4.5 for x in nums) and dark, res)
+        await case('E-32', 'Контраст світлих тем', e32)
+
+        # E-33 Великий системний шрифт (200%): нічого не вилазить за екран і не обрізається (аудит №6)
+        async def e33():
+            SCALE_JS = """(k) => { const els = [...document.querySelectorAll('body *')].filter(e => !e.dataset.ts); const sz = els.map(e => parseFloat(getComputedStyle(e).fontSize)); els.forEach((e, i) => { e.style.fontSize = (sz[i] * k) + 'px'; e.dataset.ts = 1 }) }"""
+            ctx, pg = await new(b, 'history', theme='day')
+            await expand(pg); res = {}
+            async def chk(name):
+                await pg.evaluate(SCALE_JS, 2.0); await pg.wait_for_timeout(200)
+                res[name] = await pg.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth && [...document.querySelectorAll('.tab span, .hc-num, .clock, .part')].every(e => e.getBoundingClientRect().right <= document.documentElement.clientWidth + 1)")
+            await chk('Сьогодні')
+            await pg.locator('.hrow-body').nth(2).click(); await pg.wait_for_timeout(400); await chk('Сторінка справи')
+            await pg.go_back(); await pg.wait_for_timeout(300)
+            await pg.locator('.tab').nth(1).click(); await pg.wait_for_timeout(300); await pg.locator('.card.abst').first.click(); await pg.wait_for_timeout(400); await chk('Не роблю/деталі')
+            await pg.go_back(); await pg.wait_for_timeout(300)
+            await pg.locator('.tab').nth(3).click(); await pg.wait_for_timeout(400); await chk('Статистика')
+            rec('E-33', 'Шрифт 200%: немає горизонтальної прокрутки, меню й великі числа в межах екрана', all(res.values()), res)
+            await ctx.close()
+        await case('E-33', 'Великий шрифт', e33)
 
         await b.close()
 

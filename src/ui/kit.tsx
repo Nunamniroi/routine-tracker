@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 const P: Record<string, [string, 'f' | 's' | 's3']> = {
   flame: ['M12 2c.8 3.2 4 5.3 5.6 8.4 1.9 3.8-.4 9.6-5.6 9.6s-7.4-4.6-5.8-8.4c.6-1.4 1.6-2.4 2.4-3.1.1 1.6.8 2.8 2 3.3C10.3 8.6 10.8 5 12 2z', 'f'],
@@ -231,4 +231,51 @@ export function parseDuration(s: string): number | null {
   if (parts.length === 1) return Math.round(parts[0] * 60)
   if (parts.length === 2) return parts[0] * 60 + parts[1]
   return parts[0] * 3600 + parts[1] * 60 + parts[2]
+}
+
+/** Рядок «7:00» / «7» / «7.5» → поля [хв, с] */
+function splitDuration(v: string): [string, string] {
+  const t = v.trim()
+  if (!t) return ['', '']
+  if (t.includes(':')) {
+    const p = t.split(':')
+    if (p.length === 3) return [String(Number(p[0]) * 60 + Number(p[1])), p[2]] // г:хв:с → хвилини
+    return [p[0], p[1] ?? '']
+  }
+  const sec = parseDuration(t)
+  if (sec == null) return [t, '']
+  return [String(Math.floor(sec / 60)), sec % 60 ? String(sec % 60).padStart(2, '0') : '']
+}
+
+/**
+ * Тривалість двома полями «хв» і «с» з цифровою клавіатурою (на Android у цифровій клавіатурі немає «:»).
+ * Працює з тим самим рядком, що й раніше: віддає «7:05», порожнє — «», некоректне (секунди > 59) — «».
+ */
+export function DurationInput({ value, onChange, size = 'md', autoFocus, label = 'Тривалість' }: {
+  value: string; onChange: (v: string) => void; size?: 'big' | 'md' | 'sm'; autoFocus?: boolean; label?: string
+}) {
+  const [[m, sec], setParts] = useState<[string, string]>(() => splitDuration(value))
+  const last = useRef(value)
+  useEffect(() => { if (value !== last.current) { last.current = value; setParts(splitDuration(value)) } }, [value])
+  const bad = sec !== '' && Number(sec) > 59
+  const emit = (nm: string, ns: string) => {
+    setParts([nm, ns])
+    const out = !nm && !ns ? '' : Number(ns) > 59 ? '' : `${nm || '0'}:${(ns || '0').padStart(2, '0')}`
+    last.current = out
+    onChange(out)
+  }
+  const digits = (x: string) => x.replace(/[^0-9]/g, '').slice(0, 3)
+  return (
+    <div className={'dur dur-' + size}>
+      <div className="dur-row">
+        <input className={'input dur-in' + (size === 'big' ? ' big' : '')} inputMode="numeric" pattern="[0-9]*" placeholder="0" value={m} autoFocus={autoFocus}
+          aria-label={`${label}: хвилини`} onChange={e => emit(digits(e.target.value), sec)} />
+        <span className="dur-u">хв</span>
+        <input className={'input dur-in' + (size === 'big' ? ' big' : '') + (bad ? ' invalid' : '')} inputMode="numeric" pattern="[0-9]*" placeholder="00" value={sec}
+          aria-label={`${label}: секунди`} aria-invalid={bad} onChange={e => emit(m, digits(e.target.value).slice(0, 2))} />
+        <span className="dur-u">с</span>
+      </div>
+      {bad && <div className="field-error" role="alert">Секунди — від 0 до 59</div>}
+    </div>
+  )
 }

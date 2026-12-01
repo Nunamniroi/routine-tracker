@@ -239,9 +239,15 @@ export function Today({ onOpen }: { onOpen: (o: Overlay) => void }) {
   }
 
   const need = dayNeed(state, today)
-  const showEveningNudge = !paused && !g.todayFull && hour >= 18 && need.total > 0
-  // банер є лише там, де до заповнення дня вже висіло попередження (вечір або «вчора неповний»)
-  const bannerSlot = hour >= 18 || g.prevPartial
+  // нагадування — банер, що зʼявляється в час з налаштувань (ранковий і вечірній)
+  const d = new Date(now)
+  const nowMin = d.getHours() * 60 + d.getMinutes() + (d.getHours() < state.settings.dayStartHour ? 1440 : 0) // після півночі — ще «сьогодні»
+  const toMin = (t: string) => { const [hh, mm] = t.split(':').map(Number); return hh * 60 + (mm || 0) }
+  const remindM = state.settings.remindMorning, remindE = state.settings.remindEvening
+  const reminderOn = (remindM.on && nowMin >= toMin(remindM.time)) || (remindE.on && nowMin >= toMin(remindE.time))
+  const showEveningNudge = !paused && !g.todayFull && reminderOn && need.total > 0
+  // банер є лише там, де до заповнення дня вже висіло попередження (нагадування або «вчора неповний»)
+  const bannerSlot = reminderOn || g.prevPartial
   const q = (l: string[]) => l.map(n => `«${n}»`)
   const needParts: string[] = need.prio.map(p => p.need >= p.names.length ? q(p.names).join(' + ')
     : `${p.need === 1 ? 'одна' : p.need} з ${q(p.names).join(p.names.length === 2 ? ' чи ' : ', ')}`)

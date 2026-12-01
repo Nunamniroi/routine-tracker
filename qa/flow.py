@@ -32,7 +32,7 @@ async def main():
         await pg.locator('.hrow').filter(has_text='Стояння на цвяхах').locator('.pill').click(); await pg.wait_for_timeout(400)
         await pg.get_by_text('Ввести час вручну').click(); await pg.wait_for_timeout(400)
         await pg.screenshot(path=f'{OUT}/value.png')
-        await pg.locator('.sheet input').first.fill('5:30'); await pg.get_by_text('Зберегти', exact=True).click(); await pg.wait_for_timeout(500)
+        await pg.get_by_label('Час: хвилини').fill('5'); await pg.get_by_label('Час: секунди').fill('30'); await pg.get_by_text('Зберегти', exact=True).click(); await pg.wait_for_timeout(500)
         st = await state(pg); e = st['days'][today]['entries'].get('h2', {})
         ok('manual value 5:30', e.get('value') == 330 and e.get('done'), str(e))
         ok('sheet closed after save', await pg.locator('.sheet').count() == 0)

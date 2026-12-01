@@ -17,7 +17,7 @@ async def main():
         await pg.get_by_text('Завантажити мою рутину').click(); await pg.wait_for_timeout(500)
         await pg.evaluate('window.scrollTo(0, 200)'); await pg.wait_for_timeout(200)
         sy0 = await pg.evaluate('scrollY')
-        await pg.get_by_text('Медитація вечірня').tap(); await pg.wait_for_timeout(400)
+        await pg.locator('.hrow').filter(has_text='Прогулянка').locator('.pill').tap(); await pg.wait_for_timeout(400)
         print('sheet', await pg.locator('.sheet').count(), 'title y', await pg.evaluate("document.querySelector('h1').getBoundingClientRect().top"))
         # свайп по фону вгору/вниз
         await swipe(cdp, pg, 200, 150, 50); await swipe(cdp, pg, 200, 50, 250)
@@ -34,7 +34,7 @@ async def main():
         await cdp.send('Input.dispatchTouchEvent', {'type':'touchEnd','touchPoints':[]}); await pg.wait_for_timeout(400)
         print('big swipe: sheet', await pg.locator('.sheet').count(), 'scroll', await pg.evaluate('scrollY'), 'locked', await pg.evaluate("document.documentElement.className"))
         # швидкий короткий фліп
-        await pg.get_by_text('Медитація вечірня').tap(); await pg.wait_for_timeout(400)
+        await pg.locator('.hrow').filter(has_text='Прогулянка').locator('.pill').tap(); await pg.wait_for_timeout(400)
         box = await pg.locator('.sheet').bounding_box()
         await swipe(cdp, pg, 200, box['y']+100, box['y']+160, 3, 10); await pg.wait_for_timeout(400)
         print('flick: sheet', await pg.locator('.sheet').count(), 'scroll', await pg.evaluate('scrollY'))

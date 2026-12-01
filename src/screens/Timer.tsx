@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
 import { bestValue } from '../lib/streaks'
 import { fmtDuration } from '../lib/date'
-import { Icon, Segmented, Switch, parseDuration } from '../ui/kit'
+import { DurationInput, Icon, Segmented, Switch, parseDuration } from '../ui/kit'
 
 type Mode = 'stopwatch' | 'countdown'
 interface Saved { acc: number; startAt: number | null; mode: Mode; goal: number }
@@ -139,8 +139,8 @@ export function Timer({ habitId, dateKey, onClose, onManual }: { habitId: string
 
         <div className="card list">
           <div className="list-row"><span>Ціль</span>
-            <input className="input small-input" inputMode="decimal" placeholder="—" value={goalText}
-              onChange={e => { setGoalText(e.target.value); const v = parseDuration(e.target.value); setSaved(s => ({ ...s, goal: v ?? 0 })) }} />
+            <DurationInput size="sm" value={goalText} label="Ціль"
+              onChange={t => { setGoalText(t); const v = parseDuration(t); setSaved(s => ({ ...s, goal: v ?? 0 })) }} />
           </div>
           <div className="list-row"><span>Звук щохвилини</span><Switch on={prefs.minute} onChange={v => setPrefs((p: typeof prefs) => ({ ...p, minute: v }))} /></div>
           <div className="list-row"><span>Сигнал на цілі</span><Switch on={prefs.goal} onChange={v => setPrefs((p: typeof prefs) => ({ ...p, goal: v }))} /></div>

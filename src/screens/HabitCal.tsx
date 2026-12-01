@@ -92,7 +92,7 @@ function ValuesCard({ habitId }: { habitId: string }) {
   const sum = filled.reduce((s, x) => s + x, 0)
   return (
     <div className="card">
-      <div className="row-between"><b>Значення · 14 днів</b><span className="muted small">рекорд <b className="fire">{best != null ? fmtValue(h, best) : '—'}</b></span></div>
+      <div className="row-between wrap"><b>Значення · 14 днів</b><span className="muted small">рекорд <b className="fire">{best != null ? fmtValue(h, best) : '—'}</b></span></div>
       <div className="bars">
         {vals.map((v, i) => <div key={i} className={'barv' + (i === vals.length - 1 ? ' last' : '') + (v == null ? ' none' : '')} style={{ height: v ? `${(v / max) * 100}%` : '3px' }} />)}
       </div>

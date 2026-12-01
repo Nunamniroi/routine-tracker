@@ -39,7 +39,7 @@ function NextGoal({ st }: { st: { currentMs: number; recordMs: number } }) {
       <div className="bar goal"><div className="bar-fill" style={{ width: `${Math.max(2, p * 100)}%`, background: progressColor(p) }} /></div>
       <div className="row-between small">
         <span className="muted">До «{titleOf(next, 'days')}» — ще <b className="txt">{leftText(next * DAY_MS - currentMs)}</b></span>
-        <span className="b" style={{ color: progressColor(p) }}>{Math.floor(p * 100)}%</span>
+        <span className="b" style={{ color: `color-mix(in srgb, ${progressColor(p)} var(--pct-mix), var(--text))` }}>{Math.floor(p * 100)}%</span>
       </div>
     </>
   )
@@ -324,8 +324,8 @@ export function RelapseSheet({ id, past, presetAt, onClose, onToast }: { id: str
       <Segmented value={when} onChange={setWhen} options={[['now', 'Зараз'], ['other', 'Інший час']]} />
       {when === 'other' && <>
         <input className="input" type="datetime-local" value={at} min={toLocalInput(a.startAt)} max={toLocalInput(now)} onChange={e => setAt(e.target.value)} />
-        {tooEarly && <div className="small" style={{ color: 'var(--reset)' }}>Раніше за початок відліку ({startText(a.startAt)}). Якщо треба — зміни дату початку в редагуванні звички.</div>}
-        {inFuture && <div className="small" style={{ color: 'var(--reset)' }}>Цей час ще не настав.</div>}
+        {tooEarly && <div className="small" style={{ color: 'var(--reset-t)' }}>Раніше за початок відліку ({startText(a.startAt)}). Якщо треба — зміни дату початку в редагуванні звички.</div>}
+        {inFuture && <div className="small" style={{ color: 'var(--reset-t)' }}>Цей час ще не настав.</div>}
       </>}
       <Label>Що спровокувало? (необовʼязково)</Label>
       <Chips options={TRIGGERS} value={trigger} onChange={setTrigger} />

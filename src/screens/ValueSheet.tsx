@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useStore } from '../lib/store'
 import { habitStreak, bestValue } from '../lib/streaks'
 import { MINS, fmtDuration, humanDate, plural } from '../lib/date'
-import { Icon, Sheet, parseDuration } from '../ui/kit'
+import { DurationInput, Icon, Sheet, parseDuration } from '../ui/kit'
 import { fmtValue, streakLabel } from './Today'
 import type { Overlay } from '../App'
 
@@ -43,9 +43,9 @@ export function ValueSheet({ habitId, dateKey, onClose, onOpen }: { habitId: str
               <Icon name="play" size={18} color="var(--on-accent)" /> Таймер
             </button>
           )}
-          <div className="label">Або вручну: хвилини:секунди або просто хвилини</div>
+          <div className="label">Або вручну</div>
           <div className="row gap">
-            <input className="input big" inputMode="decimal" placeholder="7:00" value={text} onChange={e => setText(e.target.value)} />
+            <DurationInput size="big" value={text} onChange={setText} label="Час" />
             <button className="btn primary narrow" disabled={!valid} onClick={save}>Зберегти</button>
           </div>
           <div className="chips">

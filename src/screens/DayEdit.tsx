@@ -3,7 +3,7 @@ import { useStore } from '../lib/store'
 import { dayStatus, isPaused } from '../lib/streaks'
 import { cmpKey, fmtDuration, humanDate, weekday } from '../lib/date'
 import type { DayLog, Habit, State } from '../lib/types'
-import { Icon, Screen, parseDuration } from '../ui/kit'
+import { DurationInput, Icon, Screen, parseDuration } from '../ui/kit'
 import { MoodCard } from './MoodCard'
 
 const ST: Record<string, string> = { before: 'Ще без відміток', rest: 'Нічого не заплановано — не рахується', full: 'Повний день', partial: 'Неповний — пощада', empty: 'Порожній — стрік обнуляється', paused: 'Пауза', today: 'Сьогодні (ще триває)' }
@@ -59,7 +59,8 @@ export function DayEdit({ dateKey, onClose }: { dateKey: string; onClose: () => 
       <div className="mini" key={h.id}>
         <button className={'check sm' + (e?.done ? ' done' : '')} onClick={() => toggle(h)}>{e?.done && <Icon name="check" size={14} color="var(--on-accent)" />}</button>
         <span className="mini-name">{h.name}{h.schedule.type === 'weekdays' && !h.schedule.days.includes(weekday(dateKey)) && <span className="muted small"> · поза розкладом</span>}</span>
-        {h.kind !== 'check' && <input className="input mini-input" inputMode="decimal" placeholder={h.kind === 'time' ? '7:00' : h.unit ?? ''} value={txt} onChange={ev => setVal(h, ev.target.value)} />}
+        {h.kind === 'time' && <DurationInput size="sm" value={txt} onChange={t => setVal(h, t)} label={h.name} />}
+        {h.kind === 'number' && <input className="input mini-input" inputMode="decimal" placeholder={h.unit ?? ''} value={txt} onChange={ev => setVal(h, ev.target.value)} />}
       </div>
     )
   })

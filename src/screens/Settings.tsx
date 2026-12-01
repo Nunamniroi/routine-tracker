@@ -3,7 +3,7 @@ import { useStore, uid, emptyState, parseBackup } from '../lib/store'
 import { activeHabits, isMandatory, rulesOf, setMandatory } from '../lib/streaks'
 import { addDays, cmpKey, humanDate, diffDays, plural, DAYS } from '../lib/date'
 import type { Habit, HabitKind, Routine, State, TimerMode } from '../lib/types'
-import { Chips, Icon, Label, Screen, Segmented, Sheet, Stepper, Switch, parseDuration } from '../ui/kit'
+import { Chips, DurationInput, Icon, Label, Screen, Segmented, Sheet, Stepper, Switch, parseDuration } from '../ui/kit'
 import { ask } from '../ui/confirm'
 import { fmtDuration } from '../lib/date'
 import type { Overlay } from '../App'
@@ -73,13 +73,13 @@ export function SettingsScreen({ onClose, onOpen }: { onClose: () => void; onOpe
 
       <div className="group-title">НАГАДУВАННЯ</div>
       <div className="card list">
-        <div className="list-row"><Icon name="bell" size={18} color="var(--morning)" /><div className="list-main"><div>Ранок</div><div className="muted small">якщо нічого не відмічено</div></div>
+        <div className="list-row"><Icon name="bell" size={18} color="var(--morning)" /><div className="list-main"><div>Ранок</div><div className="muted small">з цього часу, якщо ще нічого не відмічено</div></div>
           <input className="input time" type="time" value={st.remindMorning.time} onChange={e => set(x => { x.remindMorning.time = e.target.value })} />
           <Switch on={st.remindMorning.on} onChange={v => set(x => { x.remindMorning.on = v })} /></div>
-        <div className="list-row"><Icon name="bell" size={18} color="var(--evening)" /><div className="list-main"><div>Вечір</div><div className="muted small">якщо день ще не зараховано</div></div>
+        <div className="list-row"><Icon name="bell" size={18} color="var(--evening)" /><div className="list-main"><div>Вечір</div><div className="muted small">з цього часу, якщо день ще не зараховано</div></div>
           <input className="input time" type="time" value={st.remindEvening.time} onChange={e => set(x => { x.remindEvening.time = e.target.value })} />
           <Switch on={st.remindEvening.on} onChange={v => set(x => { x.remindEvening.on = v })} /></div>
-        <div className="note small">Push-сповіщення підключимо наступним кроком. Поки що нагадування видно банером на екрані «Сьогодні» після 18:00.</div>
+        <div className="note small">Нагадування показується банером угорі екрана «Сьогодні».</div>
       </div>
 
       <div className="group-title">ПРАВИЛА ПОВНОГО ДНЯ</div>
@@ -169,7 +169,7 @@ export function SettingsScreen({ onClose, onOpen }: { onClose: () => void; onOpe
         <button className="list-row" onClick={() => download(`routine-${today}.csv`, toCSV(state), 'text/csv;charset=utf-8')}><Icon name="dl" size={18} color="var(--muted)" /><div className="list-main"><div>Експорт у CSV</div><div className="muted small">для Excel / Google Sheets</div></div></button>
         <button className="list-row" onClick={() => download(`routine-backup-${today}.json`, JSON.stringify(state), 'application/json')}><Icon name="up" size={18} color="var(--muted)" /><div className="list-main"><div>Зберегти резервну копію</div><div className="muted small">файл .json — зберігай у хмарі</div></div></button>
         <button className="list-row" onClick={() => file.current?.click()}><Icon name="undo" size={18} color="var(--muted)" /><div className="list-main"><div>Відновити з копії</div><div className="muted small">замінить поточні дані</div></div></button>
-        <button className="list-row" onClick={async () => { if (await ask('Скинути ВСІ досягнення? Відлік почнеться з нуля. Відмітки, стріки й історія зривів не зміняться.')) update(s => resetAchievements(s, 'all')) }}><Icon name="trophy" size={18} color="var(--reset)" /><div className="list-main"><div style={{ color: 'var(--reset)' }}>Скинути всі досягнення</div><div className="muted small">історія відміток лишається</div></div></button>
+        <button className="list-row" onClick={async () => { if (await ask('Скинути ВСІ досягнення? Відлік почнеться з нуля. Відмітки, стріки й історія зривів не зміняться.')) update(s => resetAchievements(s, 'all')) }}><Icon name="trophy" size={18} color="var(--reset)" /><div className="list-main"><div style={{ color: 'var(--reset-t)' }}>Скинути всі досягнення</div><div className="muted small">історія відміток лишається</div></div></button>
         <input ref={file} type="file" accept="application/json,.json" hidden onChange={e => e.target.files?.[0] && restore(e.target.files[0])} />
       </div>
       <div className="muted small center pad">Трекер рутини · v1</div>
@@ -272,7 +272,9 @@ export function HabitEdit({ habitId, onClose }: { habitId: string | null; onClos
               <span><b>Додати ціль</b><span className="hf-add-sub">{h.kind === 'time' ? 'Наприклад, 7:00 — сім хвилин' : `Наприклад, 5${h.unit ? ' ' + h.unit : ''}`}</span></span>
             </button>
           ) : (
-            <input className="input" inputMode="decimal" value={goalText} placeholder={h.kind === 'time' ? 'Ціль, хвилини:секунди — 7:00' : 'Ціль — наприклад, 5'} onChange={e => setGoalText(e.target.value)} autoFocus={!goalText} />
+            h.kind === 'time'
+              ? <DurationInput value={goalText} onChange={setGoalText} autoFocus={!goalText} label="Ціль на день" />
+              : <input className="input" inputMode="decimal" value={goalText} placeholder="Ціль — наприклад, 5" onChange={e => setGoalText(e.target.value)} autoFocus={!goalText} />
           )}
           <div className="hf-row"><div className="list-main"><div>Значення обовʼязкове</div><div className="hf-hint">вимкнено — галочка без цифри теж рахується</div></div>
             <Switch on={!!h.valueRequired} onChange={v => p({ valueRequired: v })} /></div>
