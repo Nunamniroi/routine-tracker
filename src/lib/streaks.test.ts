@@ -186,6 +186,17 @@ describe('налаштовувані правила дня', () => {
     done(s, 'm1', 1)
     expect(dayStatus(s, addDays(T, -1), T)).toBe('full')
   })
+  it('QA №4: мінімум 0 в обох рутинах — день без відміток як вихідний, серію не рве', () => {
+    const s = mk(); s.settings.rules = { morningMin: 0, eveningMin: 0, totalMin: 0, grace: false }
+    done(s, 'm1', 3, 1) // −3 відмічено, −2 нічого, −1 відмічено
+    expect(dayStatus(s, addDays(T, -2), T)).toBe('rest')
+    expect(dayStatus(s, addDays(T, -1), T)).toBe('full')
+    expect(globalStreak(s, T).count).toBe(2) // −3 і −1; −2 пропущено, сьогодні ще триває
+    // а якщо обовʼязковий хоча б вечір — порожній день рве серію, як і раніше
+    s.settings.rules = { morningMin: 0, eveningMin: 1, totalMin: 0, grace: false }
+    expect(dayStatus(s, addDays(T, -2), T)).toBe('empty')
+    expect(globalStreak(s, T).count).toBe(0) // −1 неповний (вечора нема), пощаду вимкнено
+  })
   it('пощаду вимкнено — неповний день ламає стрік', () => {
     const s = mk(); s.settings.rules = { morningMin: 1, eveningMin: 1, totalMin: 1, grace: false }
     done(s, 'm1', 1, 2, 3); done(s, 'e1', 1, 3)

@@ -889,6 +889,32 @@ async def main():
             rec('E-39', 'Ціль з секундами > 59: форма не зберігається, одна помилка біля поля, ціль не стирається (і через «Назад» → «Зберегти»)', all(res.values()), [res, errs])
         await case('E-39', 'Ціль з секундами > 59', e39)
 
+        # E-40 Подвійний тап по кнопці шторки: другий тап не влучає в картку; швидке закрити → відкрити не ламає «Назад» (QA №3)
+        async def e40():
+            res = {}
+            ctx, pg = await new(b, 'history'); await pg.locator('.tab').nth(1).click(); await pg.wait_for_timeout(300)
+            n0 = len((await state(pg))['abstains'][0]['relapses'])
+            await pg.locator('.card.abst').first.get_by_role('button', name='Зірвався').click(); await pg.wait_for_timeout(400)
+            await pg.get_by_role('button', name='Так, зірвався').dblclick(); await pg.wait_for_timeout(600)
+            res['один зрив'] = len((await state(pg))['abstains'][0]['relapses']) - n0 == 1
+            res['другий тап не відкрив сторінку'] = await pg.locator('.screen-overlay').count() == 0
+            await pg.wait_for_timeout(400)
+            await pg.locator('.card.abst').first.click(position={'x': 40, 'y': 20}); await pg.wait_for_timeout(500)
+            res['звичайний тап після паузи працює'] = await pg.locator('.screen-overlay').count() == 1
+            await pg.go_back(); await pg.wait_for_timeout(400)
+            # гонка історії без захисту від тапів: закрити шторку і в ту ж мить відкрити сторінку
+            await pg.locator('.card.abst').first.get_by_role('button', name='Зірвався').click(); await pg.wait_for_timeout(400)
+            await pg.evaluate("""() => { let t = 1e12; performance.now = () => (t += 1000);
+                [...document.querySelectorAll('.sheet button')].find(b => b.textContent.includes('Так, зірвався')).click();
+                document.querySelector('.card.abst').click() }""")
+            await pg.wait_for_timeout(600)
+            res['сторінка відкрита, запис історії є'] = await pg.locator('.screen-overlay').count() == 1 and await pg.evaluate('history.state && history.state.overlay') == 1
+            await pg.go_back(); await pg.wait_for_timeout(500)
+            res['«Назад» закрив сторінку, а не застосунок'] = pg.url.startswith(URL) and await pg.locator('.screen-overlay').count() == 0 and await pg.locator('.card.abst').count() > 0
+            await ctx.close()
+            rec('E-40', 'Подвійний тап «Так, зірвався»: один зрив, сторінка не відкривається; швидке закрити→відкрити — «Назад» закриває сторінку', all(res.values()), res)
+        await case('E-40', 'Подвійний тап і «Назад»', e40)
+
         await b.close()
 
 asyncio.run(main())

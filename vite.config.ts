@@ -29,5 +29,7 @@ export default defineConfig({
       workbox: { globPatterns: ['**/*.{js,css,html,woff2,png,svg}'], navigateFallback: 'index.html' },
     }),
   ],
+  // bench.html — тимчасова сторінка виміру швидкості (QA №5), до застосунку не підключена
+  build: { rollupOptions: { input: { main: 'index.html', bench: 'bench.html' } } },
   test: { environment: 'node' },
 })

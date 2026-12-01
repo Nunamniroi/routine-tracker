@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { StoreProvider, parseBackup, presetHabits, useStore } from './lib/store'
 import { Icon, Toast, toastBus } from './ui/kit'
 import { applyTheme } from './ui/theme'
-import { ConfirmHost, inform, leaveGuard } from './ui/confirm'
+import { ConfirmHost, inform, leaveGuard, shieldTaps } from './ui/confirm'
 import { Today } from './screens/Today'
 import { ValueSheet } from './screens/ValueSheet'
 import { Timer } from './screens/Timer'
@@ -41,15 +41,24 @@ function Shell() {
   const closeToast = useCallback(() => setToast(null), [])
   useEffect(() => { toastBus.show = setToast; return () => { toastBus.show = null } }, [])
   // кнопка «Назад» на Android закриває верхній екран/шторку, а не застосунок
-  const depth = useRef(0)
-  const ignore = useRef(0)
-  useEffect(() => {
-    while (depth.current < stack.length) { history.pushState({ overlay: depth.current + 1 }, ''); depth.current++ }
-    while (depth.current > stack.length) { ignore.current++; history.back(); depth.current-- }
-  }, [stack.length])
+  // history.back() асинхронний: якщо додати запис, поки він не завершився (подвійний тап — закрив шторку
+  // й одразу відкрив сторінку), «назад» зʼїдає новий запис, і наступне «Назад» закриває застосунок.
+  // Тому поки наш «назад» не дійшов (popstate), нові записи не додаємо — дописуємо їх після.
+  const depth = useRef(0) // скільки записів історії зараз наші
+  const want = useRef(0) // скільки має бути (= кількість відкритих екранів)
+  const backPending = useRef(false)
+  want.current = stack.length
+  const sync = useCallback(() => {
+    if (backPending.current) return
+    while (depth.current < want.current) { history.pushState({ overlay: depth.current + 1 }, ''); depth.current++ }
+    if (depth.current > want.current) { backPending.current = true; history.go(want.current - depth.current); depth.current = want.current }
+  }, [])
+  useEffect(sync, [stack.length, sync])
+  const prevLen = useRef(0)
+  useEffect(() => { if (stack.length < prevLen.current) shieldTaps(); prevLen.current = stack.length }, [stack.length])
   useEffect(() => {
     const onPop = () => {
-      if (ignore.current > 0) { ignore.current--; return }
+      if (backPending.current) { backPending.current = false; sync(); return }
       if (depth.current <= 0) return
       const guard = leaveGuard.fn
       if (guard) {
@@ -62,7 +71,7 @@ function Shell() {
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
-  }, [])
+  }, [sync])
 
   const [celebrate, setCelebrate] = useState<{ a: Achievement; more: number } | null>(null)
 

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Вимір швидкості — Трекер рутини</title>
+  <style>
+    body { font: 16px/1.45 system-ui, sans-serif; background: #0E0F12; color: #E8EAED; margin: 0; padding: 20px; }
+    h1 { font-size: 20px; margin: 0 0 8px; }
+    p { color: #9AA0AA; margin: 0 0 16px; }
+    button { font: inherit; font-weight: 600; width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: #FF8A3D; color: #1A1A1A; }
+    button:disabled { opacity: .5; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+    td, th { text-align: left; padding: 8px 4px; border-bottom: 1px solid #2A2D33; }
+    td:last-child, th:last-child { text-align: right; }
+    #out { margin-top: 16px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Вимір швидкості відмітки</h1>
+  <p>Рахує те саме, що застосунок при кожній відмітці, на штучних даних (11 справ). Твої дані не читаються і не змінюються. Займе до хвилини, екран може підвисати — це нормально.</p>
+  <button id="go">Почати вимір</button>
+  <div id="out"></div>
+  <script type="module" src="/src/bench/main.ts"></script>
+</body>
+</html>

@@ -26,6 +26,21 @@ export function askLeave(): Promise<'save' | 'discard' | null> {
   return open('Зберегти зміни?', [{ label: 'Не зберігати', value: 'discard', kind: 'ghost' }, { label: 'Зберегти', value: 'save', kind: 'primary' }]) as Promise<'save' | 'discard' | null>
 }
 
+// Шторки й вікна зникають одразу, тож другий тап подвійного натискання влучав у те, що під ними
+// (картку, рядок налаштувань). Якщо закриття спричинив тап, ненадовго ігноруємо наступні тапи;
+// 350 мс — трохи більше за проміжок подвійного тапу в Android (300 мс). Закриття кнопкою «Назад»
+// чи свайпом тапи не блокує.
+let shieldUntil = 0
+let lastTap = -1e9
+if (typeof document !== 'undefined') document.addEventListener('click', e => {
+  if (performance.now() < shieldUntil) { e.stopPropagation(); e.preventDefault(); return }
+  lastTap = performance.now()
+}, true)
+export function shieldTaps(ms = 350) {
+  const now = performance.now()
+  if (now - lastTap < 150) shieldUntil = now + ms
+}
+
 /** Захист від втрати змін для кнопки «Назад» Android: форма реєструє функцію, App питає її перед закриттям */
 export const leaveGuard: { fn: null | (() => Promise<boolean>) } = { fn: null }
 
@@ -33,7 +48,7 @@ export function ConfirmHost() {
   const [q, setQ] = useState<Req | null>(null)
   useEffect(() => { push = setQ; return () => { push = null } }, [])
   if (!q) return null
-  const done = (v: string | null) => { q.resolve(v); setQ(null) }
+  const done = (v: string | null) => { q.resolve(v); setQ(null); shieldTaps() }
   return (
     <div className="confirm-wrap" onClick={() => done(null)}>
       <div className="confirm" role="alertdialog" onClick={e => e.stopPropagation()}>

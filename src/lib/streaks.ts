@@ -272,9 +272,12 @@ export function dayStatus(state: State, key: string, today: string): DayStatus {
   if (isPaused(state, key)) return 'paused'
   const p = dayParts(state, key)
   const anyDone = p.morningDone + p.eveningDone > 0
-  if (anyDone && dayNeed(state, key).total === 0) return 'full'
+  const nothingNeeded = dayNeed(state, key).total === 0
+  if (anyDone && nothingNeeded) return 'full'
   if (key === today) return 'today'
   if (!anyDone && p.morningTotal + p.eveningTotal === 0) return 'rest' // нічого не заплановано — день не рахується
+  // мінімум 0 в обох рутинах («не обовʼязкова для вогника»): день без відміток — як вихідний, серію не рве
+  if (!anyDone && nothingNeeded) return 'rest'
   if (anyDone) return 'partial'
   return 'empty'
 }
