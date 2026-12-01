@@ -328,8 +328,17 @@ html[data-theme="evening"] .sheet, html[data-theme="night"] .sheet { background:
 
 .reset-ach { color: var(--reset); align-self: flex-start; margin-top: 2px; display: inline-flex; align-items: center; gap: 4px; }
 .flame { display: inline-grid; place-items: center; flex: none; transition: width .3s, height .3s; }
-.flame.max svg { animation: flicker 2.4s ease-in-out infinite; transform-origin: 50% 90%; }
-@keyframes flicker { 0%, 100% { transform: scale(1) rotate(0) } 30% { transform: scale(1.04, .97) rotate(-2deg) } 60% { transform: scale(.97, 1.04) rotate(2deg) } }
+.flame svg { overflow: visible; }
+.flame .t { transform-box: fill-box; transform-origin: 50% 100%; }
+.flame.s4 .t, .flame.s5 .t, .flame.s6 .t, .flame.s7 .t { animation: lick 2.6s ease-in-out infinite; }
+.flame .t.ll, .flame .t.hr { animation-delay: -.9s !important; }
+.flame .t.lr, .flame .t.hl { animation-delay: -1.7s !important; }
+.flame.s7 .t { animation-duration: 1.6s; }
+@keyframes lick { 0%, 100% { transform: scale(1, 1) skewX(0) } 35% { transform: scale(.96, 1.06) skewX(-3deg) } 70% { transform: scale(1.03, .96) skewX(3deg) } }
+.flame .spark { animation: rise 2.2s ease-out infinite; opacity: 0; }
+.flame .sp1 { animation-delay: .7s } .flame .sp2 { animation-delay: 1.3s } .flame .sp3 { animation-delay: .4s } .flame .sp4 { animation-delay: 1.8s }
+@keyframes rise { 0% { opacity: 0; transform: translateY(4px) } 20% { opacity: 1 } 100% { opacity: 0; transform: translateY(-5px) } }
+@media (prefers-reduced-motion: reduce) { .flame .t, .flame .spark { animation: none !important; opacity: 1; } }
 .abst-num { align-items: center; }
 .hrow-meta .flame { align-self: center; }
 .card.abst .row-between { gap: 8px; }

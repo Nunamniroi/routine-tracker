@@ -65,10 +65,18 @@ function Shell() {
     const t = Date.now()
     update(s => { s.achievements ??= {}; lost.forEach(id => { delete s.achievements![id] }); fresh.forEach(f => { s.achievements![f.id] = t }) })
     if (!fresh.length) return
+    // не вітаємо вдруге ту саму медаль протягом 20 год (зняв і знову поставив галочку)
+    let seen: Record<string, number> = {}
+    try { seen = JSON.parse(localStorage.getItem('ach-celebrated') || '{}') } catch { /* empty */ }
+    const worth = fresh.filter(f => !seen[f.id] || t - seen[f.id] > 20 * 3600000)
+    fresh.forEach(f => { seen[f.id] = seen[f.id] && t - seen[f.id] <= 20 * 3600000 ? seen[f.id] : t })
+    for (const k of Object.keys(seen)) if (t - seen[k] > 3 * 86400000) delete seen[k]
+    try { localStorage.setItem('ach-celebrated', JSON.stringify(seen)) } catch { /* empty */ }
+    if (!worth.length) return
     const weight = (x: Achievement) => (x.unit === 'weeks' ? x.n * 7 : x.n) + (x.scope === 'global' ? 0.5 : 0)
-    const top = [...fresh].sort((a, b) => weight(b) - weight(a))[0]
+    const top = [...worth].sort((a, b) => weight(b) - weight(a))[0]
     if (top.n >= 3 || top.scope === 'global') {
-      setCelebrate({ a: top, more: fresh.length - 1 })
+      setCelebrate({ a: top, more: worth.length - 1 })
       navigator.vibrate?.([80, 60, 80, 60, 220])
     }
   }, [state, today, now, loaded, update])
