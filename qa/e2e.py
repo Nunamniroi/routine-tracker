@@ -939,7 +939,12 @@ async def main():
             await pg.locator('.tab', has_text='Сьогодні').click(); await pg.wait_for_timeout(400); await expand(pg)
             await pg.locator('.hrow').filter(has_text='Прогулянка').locator('.pill').click(); await pg.wait_for_timeout(400)
             await pg.locator('.sheet input').first.fill('9' * 400); await pg.get_by_role('button', name='Зберегти', exact=True).click(); await pg.wait_for_timeout(400)
-            res['№8 400 цифр: помилка, значення 4.5 не змінилось'] = await pg.locator('.sheet .field-error').count() >= 1 and ent(await state(pg), 'h8')['value'] == 4.5
+            res['№8 400 цифр: «Завелике число», значення 4.5 не змінилось'] = await pg.locator('.sheet .field-error').all_inner_texts() == ['Завелике число'] and ent(await state(pg), 'h8')['value'] == 4.5
+            await pg.keyboard.press('Escape'); await pg.wait_for_timeout(500)
+            # шторка часу: секунди > 59 — одна помилка (поле), а не дві
+            await manual_time(pg, 'Кіртан ранковий', pg.wait_for_timeout)
+            await pg.locator('.sheet input[aria-label="Час: секунди"]').fill('75'); await pg.locator('.sheet').get_by_role('button', name='Зберегти').click(); await pg.wait_for_timeout(400)
+            res['шторка часу: одна помилка «Секунди — від 0 до 59»'] = await pg.locator('.sheet .field-error').all_inner_texts() == ['Секунди — від 0 до 59']
             await ctx.close()
             # №7 пауза
             ctx, pg = await new(b, 'today')
@@ -956,6 +961,49 @@ async def main():
             await ctx.close()
             rec('E-41', 'Редагування дня не стирає значення некоректним вводом; пауза пояснює дати; 400 цифр — помилка, а не Infinity', all(res.values()), [res, r1, r2, r3, r4])
         await case('E-41', 'Низько №6–8', e41)
+
+        # E-42 Запасний екран при падінні: замість білого екрана — «Щось пішло не так», копія даних, перезапуск
+        async def e42():
+            res = {}
+            e0 = len(ERRS)
+            ctx, pg = await new(b, 'today', extra="s.habits[0].schedule = null")  # зламані дані прямо в сховищі
+            await pg.wait_for_timeout(800)
+            res['замість білого екрана — запасний'] = await pg.get_by_text('Щось пішло не так').count() == 1
+            async with pg.expect_download() as dl:
+                await pg.get_by_role('button', name='Зберегти резервну копію').click()
+            data = json.loads(open(await (await dl.value).path(), encoding='utf-8').read())
+            res['копія — сирі дані зі сховища'] = len(data['habits']) == 11
+            await pg.add_script_tag(content=SEED); await pg.evaluate("writeState(seedState('today'))"); await pg.get_by_role('button', name='Перезапустити').click(); await pg.wait_for_timeout(1200)
+            res['«Перезапустити» відкриває застосунок'] = await pg.locator('.hrow').count() > 0
+            await ctx.close()
+            del ERRS[e0:]  # очікувані помилки падіння
+            rec('E-42', 'Падіння екрана: «Щось пішло не так» з копією даних і перезапуском, а не білий екран', all(res.values()), res)
+        await case('E-42', 'Запасний екран', e42)
+
+        # E-43 Нова версія вмикається одразу після запуску, а не з наступного (QA: оновлення на телефоні)
+        async def e43():
+            res = {}
+            ctx = await b.new_context(viewport={'width': 384, 'height': 844})
+            pg = await ctx.new_page()
+            await pg.goto(URL); await pg.wait_for_function('navigator.serviceWorker.controller !== null', timeout=15000)
+            await pg.reload(); await pg.wait_for_timeout(1500)
+            sw = open('dist/sw.js', encoding='utf-8').read()
+            try:
+                open('dist/sw.js', 'w', encoding='utf-8').write(sw + '\n// нова версія')
+                navs = []
+                pg.on('framenavigated', lambda f: f == pg.main_frame and navs.append(1))
+                await pg.reload(); await pg.wait_for_timeout(8000)
+                res['після оновлення сторінка перезапустилась сама'] = len(navs) == 2
+                n = len(navs); await pg.wait_for_timeout(4000)
+                res['лише один раз'] = len(navs) == n
+                res['застосунок працює'] = await pg.locator('body').inner_text() != ''
+            except Exception as ex:
+                res['після оновлення сторінка перезапустилась сама'] = False; res['err'] = str(ex)[:120]
+            finally:
+                open('dist/sw.js', 'w', encoding='utf-8').write(sw)
+            await ctx.close()
+            rec('E-43', 'Нова версія сервіс-воркера: сторінка перезапускається одразу після старту, один раз', all(v is True for v in res.values()), res)
+        await case('E-43', 'Оновлення версії', e43)
 
         await b.close()
 

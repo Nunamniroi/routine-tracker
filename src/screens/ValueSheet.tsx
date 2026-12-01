@@ -22,7 +22,9 @@ export function ValueSheet({ habitId, dateKey, onClose, onOpen }: { habitId: str
   const valid = parsed != null && Number.isFinite(parsed) && parsed > 0 // QA №8: 400 цифр = Infinity — не число
 
   const save = () => { if (!valid) { setShowErr(true); return } setEntry(dateKey, h.id, { done: true, value: parsed! }); onClose() }
-  const err = showErr && !valid ? (h.kind === 'time' ? 'Введи час більший за нуль' : 'Введи число більше нуля') : ''
+  // секунди > 59: помилку вже показує саме поле часу — другу не дублюємо
+  const err = !showErr || valid || (h.kind === 'time' && text.trim() && parsed == null) ? ''
+    : parsed === Infinity ? 'Завелике число' : h.kind === 'time' ? 'Введи час більший за нуль' : 'Введи число більше нуля'
 
   return (
     <Sheet open onClose={onClose} title={h.name}>

@@ -236,7 +236,7 @@ export function HabitEdit({ habitId, onClose }: { habitId: string | null; onClos
   const daysErr = h.schedule.type === 'weekdays' && !days.length ? 'Обери хоча б один день' : ''
   // для часу goalVal == null — секунди > 59: помилку вже показує саме поле, тут лише не даємо зберегти
   const goalErr = h.kind !== 'check' && goalText.trim() && (goalVal == null || !Number.isFinite(goalVal) || goalVal <= 0)
-    ? (h.kind === 'time' ? 'Ціль має бути більшою за нуль' : 'Ціль — число більше нуля, наприклад 5') : ''
+    ? (goalVal === Infinity ? 'Завелике число' : h.kind === 'time' ? 'Ціль має бути більшою за нуль' : 'Ціль — число більше нуля, наприклад 5') : ''
   const valid = !nameErr && !daysErr && !goalErr
   const [initial] = useState(() => JSON.stringify({ h, goalText }))
   const dirty = JSON.stringify({ h, goalText }) !== initial

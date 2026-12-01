@@ -66,7 +66,7 @@ export function DayEdit({ dateKey, onClose }: { dateKey: string; onClose: () => 
     const bad = isBad(h)
     // для часу з секундами > 59 помилку показує саме поле
     const err = showErr && bad && !(h.kind === 'time' && parseVal(h, texts[h.id]) == null)
-      ? (h.kind === 'time' ? 'Введи час більший за нуль' : 'Введи число більше нуля') : ''
+      ? (parseVal(h, texts[h.id]) === Infinity ? 'Завелике число' : h.kind === 'time' ? 'Введи час більший за нуль' : 'Введи число більше нуля') : ''
     return (
       <Fragment key={h.id}>
       <div className="mini">

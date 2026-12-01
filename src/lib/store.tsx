@@ -3,7 +3,7 @@ import { get, set } from 'idb-keyval'
 import type { Abstain, Entry, Habit, Pause, Settings, State } from './types'
 import { dayKey } from './date'
 
-const KEY = 'routine-tracker-state-v1'
+export const KEY = 'routine-tracker-state-v1'
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)
 
