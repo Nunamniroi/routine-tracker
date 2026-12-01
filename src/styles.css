@@ -526,3 +526,44 @@ html[data-theme="morning"] .btn.pause-fill, html[data-theme="day"] .btn.pause-fi
 .all-pct { flex-wrap: wrap; }
 .year-trio > div, .year-grid > div { overflow-wrap: anywhere; hyphens: auto; }
 .row-between.wrap { flex-wrap: wrap; gap: 4px 10px; }
+
+/* стан дня не лише кольором (WCAG 1.4.1): повний — заливка, пощада — половина, зрив — у риску, пауза — пунктир */
+.cal-cell.partial { background: linear-gradient(to top right, rgba(245, 197, 66, .55) 50%, rgba(245, 197, 66, .12) 50%); }
+.cal-cell.empty { background: repeating-linear-gradient(-45deg, rgba(240, 82, 90, .38) 0 3px, rgba(240, 82, 90, .1) 3px 7px); }
+.cal-cell.paused { background: none; outline: 1.5px dashed var(--pause); outline-offset: -2px; }
+.hc-cell.paused { background: none; outline: 1.5px dashed var(--pause); outline-offset: -2px; }
+.hc-dot.paused { background: none; outline: 1.5px dashed var(--pause); outline-offset: -1.5px; }
+/* крапки: виконано — коло, пощада — половина, пропуск/зрив — риска, пауза — пунктирне кільце, сьогодні — кільце */
+.dot.partial, .dot.grace { background: linear-gradient(90deg, var(--grace) 50%, transparent 50%); box-shadow: inset 0 0 0 1.2px var(--grace); }
+.dot.empty, .dot.miss { background: var(--reset); border-radius: 1px; height: 3px !important; width: 9px !important; align-self: center; }
+.dot.paused { background: none; outline: 1.5px dashed var(--pause); outline-offset: -1.5px; }
+.legend .dot.empty, .legend .dot.miss { height: 3px; width: 10px; }
+/* смужка зривів у статистиці: зрив — у риску */
+.strip i.bad { background: repeating-linear-gradient(-45deg, var(--reset) 0 2px, rgba(240, 82, 90, .25) 2px 4px); }
+
+/* зони натискання ≥ 48×48 (MD3) без зміни вигляду: невидимий ::after навколо кнопки */
+.icon-btn, .tab, .seg-item, .stepper button, .chip, .rule-chip, .hf-day, .link, .pill, .btn-outline, button.list-main, .mood-dot { position: relative; }
+.icon-btn::after, .tab::after, .seg-item::after, .stepper button::after, .switch::after, .chip::after, .rule-chip::after,
+.hf-day::after, .link::after, .pill::after, .btn-outline::after, button.list-main::after { content: ''; position: absolute; }
+.icon-btn::after { inset: -4px; }
+.icon-btn.sm::after { inset: -8px; }
+.tab::after { inset: -4px 0; }
+.seg-item::after { inset: -7px 0; }
+.stepper button::after { inset: -8px -6px; }
+.switch::after { inset: -10px -1px; }
+.chip::after, .rule-chip::after { inset: -8px 0; }
+.hf-day::after { inset: -5px -3px; }
+.link::after { inset: -13px -6px; }
+.pill::after { inset: -7px -2px; }
+.btn-outline::after { inset: -6px -2px; }
+button.list-main::after { inset: -14px 0; }
+.year-more { align-self: flex-start; }
+
+/* заголовки розділів налаштувань — як у формі справи (один стиль скрізь) */
+.group-title { display: flex; align-items: center; gap: 12px; margin: 16px 2px 0; font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--text); opacity: .8; }
+.group-title::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--border), transparent); }
+
+/* «Прибрати анімацію» в системі — вимикаємо всі декоративні анімації й переходи, а не лише вогники */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

@@ -49,9 +49,9 @@ function RoutineStats({ onOpen }: { onOpen: (o: Overlay) => void }) {
       <Glance />
       <div className="card">
         <div className="cal-head">
-          <button className="icon-btn" onClick={() => shift(-1)}><Icon name="chev" /></button>
+          <button className="icon-btn" onClick={() => shift(-1)} aria-label="Попередній місяць"><Icon name="chev" /></button>
           <b>{monthTitle(y, m)}</b>
-          <button className="icon-btn" onClick={() => shift(1)}><Icon name="chevr" /></button>
+          <button className="icon-btn" onClick={() => shift(1)} aria-label="Наступний місяць"><Icon name="chevr" /></button>
         </div>
         <div className="cal">
           {WD_SHORT.map(w => <div key={w} className="cal-wd">{w}</div>)}
@@ -97,6 +97,7 @@ function YearCard() {
   const max = Math.max(1, ...y.months.map(m => m.checkIns))
   const curM = Number(today.slice(5, 7)) - 1
   const NotYet = <span className="muted">Ще ні</span>
+  const [more, setMore] = useState(false)
   return (
     <div className="card year">
       <b className="year-title">Твій {year}</b>
@@ -105,6 +106,8 @@ function YearCard() {
         <div><b>{y.checkIns}</b><span className="muted small">{plural(y.checkIns, ['відмітка', 'відмітки', 'відміток'])}</span></div>
         <div><b>{y.activeDays}</b><span className="muted small">{plural(y.activeDays, ['активний день', 'активні дні', 'активних днів'])}</span></div>
       </div>
+      {!more && <button className="link small year-more" onClick={() => setMore(true)} aria-expanded={false}>Детальніше <Icon name="chevd" size={14} /></button>}
+      {more && <>
       <div className="year-heat">
         {y.months.map(m => {
           const k = m.checkIns / max
@@ -125,6 +128,8 @@ function YearCard() {
         <div><span className="muted small">Найбільший прогрес</span>{y.mostImproved ? <><b>+{y.mostImproved.diff}%</b><span className="small ell">{y.mostImproved.habit.name}</span></> : NotYet}</div>
         <div className="wide"><span className="muted small">Найбільше повернень після пропуску</span>{y.mostComebacks ? <><b>{y.mostComebacks.n}</b><span className="small ell">{y.mostComebacks.habit.name}</span></> : NotYet}</div>
       </div>
+      <button className="link small year-more" onClick={() => setMore(false)} aria-expanded={true}>Згорнути <Icon name="chevu" size={14} /></button>
+      </>}
     </div>
   )
 }

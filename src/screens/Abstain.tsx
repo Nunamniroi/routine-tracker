@@ -9,7 +9,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { justDragged, markDragEnd } from '../ui/dragGuard'
 import type { Abstain as A } from '../lib/types'
 import { Chips, Icon, Label, Screen, Segmented, Sheet } from '../ui/kit'
-import { ask } from '../ui/confirm'
+import { ask, askLeave, leaveGuard } from '../ui/confirm'
 import type { Overlay } from '../App'
 import { progressColor } from '../ui/colors'
 import { Flame } from '../ui/Flame'
@@ -221,9 +221,9 @@ export function AbstainDetail({ id, onClose, onOpen }: { id: string; onClose: ()
       </div>
       <div className="card">
         <div className="cal-head">
-          <button className="icon-btn" onClick={() => shift(-1)}><Icon name="chev" /></button>
+          <button className="icon-btn" onClick={() => shift(-1)} aria-label="Попередній місяць"><Icon name="chev" /></button>
           <b>{monthTitle(ym.y, ym.m)}</b>
-          <button className="icon-btn" onClick={() => shift(1)}><Icon name="chevr" /></button>
+          <button className="icon-btn" onClick={() => shift(1)} aria-label="Наступний місяць"><Icon name="chevr" /></button>
         </div>
         <div className="cal">
           {WD_SHORT.map(w => <div key={w} className="cal-wd">{w}</div>)}
@@ -342,18 +342,32 @@ export function AbstainEdit({ id, onClose }: { id: string | null; onClose: () =>
   const ex = id ? state.abstains.find(x => x.id === id) : undefined
   const [name, setName] = useState(ex?.name ?? '')
   const [start, setStart] = useState(toLocalInput(ex?.startAt ?? now))
+  const [initial] = useState(() => JSON.stringify([name, start]))
+  const [showErr, setShowErr] = useState(false)
   const ts = new Date(start).getTime()
-  const valid = name.trim() && !isNaN(ts) && ts <= Date.now() + 60000
+  const nameErr = !name.trim() ? 'Введи назву' : ''
+  const dateErr = isNaN(ts) ? 'Вкажи дату й час' : ts > Date.now() + 60000 ? 'Дата не може бути в майбутньому' : ''
+  const valid = !nameErr && !dateErr
+  const dirty = JSON.stringify([name, start]) !== initial
+  const persist = () => upsertAbstain(ex ? { ...ex, name: name.trim(), startAt: ts } : { id: uid(), name: name.trim(), startAt: ts, relapses: [], order: 0 })
+  const leave = async (): Promise<boolean> => {
+    if (!dirty) return true
+    const r = await askLeave()
+    if (r === 'discard') return true
+    if (r === 'save') { if (!valid) { setShowErr(true); return false } persist(); return true }
+    return false
+  }
+  const tryClose = async () => { const ok = await leave(); if (ok) onClose(); return ok }
+  useEffect(() => { if (!dirty) return; leaveGuard.fn = leave; return () => { leaveGuard.fn = null } })
   return (
-    <Sheet open onClose={onClose} title={ex ? 'Редагувати' : 'Нова звичка «не роблю»'}>
+    <Sheet open onClose={tryClose} title={ex ? 'Редагувати' : 'Нова звичка «не роблю»'}>
       <Label>Назва</Label>
-      <input className="input" placeholder="Наприклад, солодке" value={name} onChange={e => setName(e.target.value)} autoFocus={!ex} />
+      <input className={'input' + (showErr && nameErr ? ' invalid' : '')} placeholder="Наприклад, солодке" value={name} onChange={e => setName(e.target.value)} autoFocus={!ex} aria-invalid={!!(showErr && nameErr)} />
+      {showErr && nameErr && <div className="field-error" role="alert">{nameErr}</div>}
       <Label>Не роблю з (можна вказати дату в минулому)</Label>
-      <input className="input" type="datetime-local" value={start} onChange={e => setStart(e.target.value)} />
-      <button className="btn primary" disabled={!valid} onClick={() => {
-        upsertAbstain(ex ? { ...ex, name: name.trim(), startAt: ts } : { id: uid(), name: name.trim(), startAt: ts, relapses: [], order: 0 })
-        onClose()
-      }}>Зберегти</button>
+      <input className={'input' + (showErr && dateErr ? ' invalid' : '')} type="datetime-local" value={start} onChange={e => setStart(e.target.value)} aria-invalid={!!(showErr && dateErr)} />
+      {showErr && dateErr && <div className="field-error" role="alert">{dateErr}</div>}
+      <button className="btn primary" onClick={() => { if (!valid) { setShowErr(true); return } persist(); onClose() }}>Зберегти</button>
       {ex && <button className="btn ghost danger" onClick={async () => { if (await ask(`Видалити «${ex.name}» разом з історією?`)) { update(s => { s.abstains = s.abstains.filter(x => x.id !== ex.id) }); onClose() } }}>Видалити</button>}
     </Sheet>
   )

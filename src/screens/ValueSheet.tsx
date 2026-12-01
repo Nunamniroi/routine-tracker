@@ -14,13 +14,15 @@ export function ValueSheet({ habitId, dateKey, onClose, onOpen }: { habitId: str
     if (entry?.value == null || !h) return ''
     return h.kind === 'time' ? fmtDuration(entry.value) : String(entry.value)
   })
+  const [showErr, setShowErr] = useState(false)
   if (!h) return null
   const st = habitStreak(state, h, today)
   const best = bestValue(state, h.id)
   const parsed = h.kind === 'time' ? parseDuration(text) : text.trim() ? Number(text.replace(',', '.')) : null
   const valid = parsed != null && !isNaN(parsed) && parsed > 0
 
-  const save = () => { if (valid) { setEntry(dateKey, h.id, { done: true, value: parsed! }); onClose() } }
+  const save = () => { if (!valid) { setShowErr(true); return } setEntry(dateKey, h.id, { done: true, value: parsed! }); onClose() }
+  const err = showErr && !valid ? (h.kind === 'time' ? 'Введи час більший за нуль' : 'Введи число більше нуля') : ''
 
   return (
     <Sheet open onClose={onClose} title={h.name}>
@@ -46,8 +48,9 @@ export function ValueSheet({ habitId, dateKey, onClose, onOpen }: { habitId: str
           <div className="label">Або вручну</div>
           <div className="row gap">
             <DurationInput size="big" value={text} onChange={setText} label="Час" />
-            <button className="btn primary narrow" disabled={!valid} onClick={save}>Зберегти</button>
+            <button className="btn primary narrow" onClick={save}>Зберегти</button>
           </div>
+          {err && <div className="field-error" role="alert">{err}</div>}
           <div className="chips">
             {[1, 2, 5, 10, 15, 20, 30].map(m => <button key={m} className="chip" onClick={() => setText(String(m))}>{m} {plural(m, MINS)}</button>)}
           </div>
@@ -58,9 +61,10 @@ export function ValueSheet({ habitId, dateKey, onClose, onOpen }: { habitId: str
         <>
           <div className="label">Значення{h.unit ? `, ${h.unit}` : ''}</div>
           <div className="row gap">
-            <input className="input big" inputMode="decimal" placeholder="0" value={text} onChange={e => setText(e.target.value)} />
-            <button className="btn primary narrow" disabled={!valid} onClick={save}>Зберегти</button>
+            <input className={'input big' + (err ? ' invalid' : '')} inputMode="decimal" placeholder="0" value={text} onChange={e => setText(e.target.value)} aria-invalid={!!err} aria-label={`Значення${h.unit ? ', ' + h.unit : ''}`} />
+            <button className="btn primary narrow" onClick={save}>Зберегти</button>
           </div>
+          {err && <div className="field-error" role="alert">{err}</div>}
         </>
       )}
 
@@ -72,7 +76,7 @@ export function ValueSheet({ habitId, dateKey, onClose, onOpen }: { habitId: str
       )}
       <div className="sheet-links">
         <button className="sheet-icon" aria-label="Календар справи" onClick={() => onOpen({ type: 'habitCal', habitId: h.id })}><Icon name="cal" size={26} /></button>
-        <button className="sheet-icon" aria-label="Налаштування справи" onClick={() => onOpen({ type: 'habit', habitId: h.id })}><Icon name="sliders" size={26} /></button>
+        <button className="sheet-icon" aria-label="Налаштування справи" onClick={() => onOpen({ type: 'habit', habitId: h.id })}><Icon name="edit" size={26} /></button>
       </div>
     </Sheet>
   )

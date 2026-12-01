@@ -17,23 +17,16 @@ export function emptyState(): State {
   return { version: 1, habits: [], abstains: [], days: {}, pauses: [], settings: defaultSettings, onboarded: false }
 }
 
-/** Рутина Андрія — пропонується на першому запуску */
+/** Нейтральний приклад для першого запуску */
 export function presetHabits(today: string): Habit[] {
   const mk = (name: string, routine: Habit['routine'], kind: Habit['kind'], extra: Partial<Habit> = {}): Habit => ({
     id: uid(), name, routine, kind, schedule: { type: 'daily' }, createdAt: today, order: 0, ...extra,
   })
   const list: Habit[] = [
-    mk('Холодний душ', 'morning', 'time', { timerMode: 'both' }),
-    mk('Масаж Івата', 'morning', 'check'),
-    mk('Стояння на цвяхах', 'morning', 'time', { timerMode: 'both', goal: 420 }),
-    mk('Спорт', 'morning', 'check'),
-    mk('Кіртан ранковий', 'morning', 'time', { timerMode: 'both' }),
-    mk('Медитація ранкова', 'morning', 'time', { timerMode: 'both' }),
-    mk('Медитація вечірня', 'evening', 'time', { timerMode: 'both' }),
-    mk('Кіртан вечірній', 'evening', 'time', { timerMode: 'both' }),
+    mk('Склянка води', 'morning', 'check'),
+    mk('Зарядка', 'morning', 'time', { timerMode: 'both', goal: 600 }),
     mk('Прогулянка', 'evening', 'number', { unit: 'км' }),
-    mk('Асани', 'evening', 'time', { timerMode: 'both' }),
-    mk('Лежання на голках', 'evening', 'time', { timerMode: 'both' }),
+    mk('Читання', 'evening', 'time', { timerMode: 'both', goal: 900 }),
   ]
   list.forEach((h, i) => (h.order = i))
   return list

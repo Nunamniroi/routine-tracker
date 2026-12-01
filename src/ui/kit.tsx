@@ -25,6 +25,7 @@ const P: Record<string, [string, 'f' | 's' | 's3']> = {
   edit: ['M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4', 's'],
   play: ['M8 5.5v13l11-6.5z', 'f'],
   trash: ['M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', 's'],
+  gear: ['M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z', 's'],
   star: ['M12 3.2l2.6 5.5 6 .8-4.4 4.1 1.1 5.9L12 16.6l-5.3 2.9 1.1-5.9-4.4-4.1 6-.8z', 'f'],
   cal: ['M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7zM4 10h16M8 3v4M16 3v4', 's'],
   trophy: ['M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3', 's'],
@@ -58,7 +59,7 @@ function lockScroll() {
   }
 }
 
-export function Sheet({ open, onClose, children, title }: { open: boolean; onClose: () => void; children: ReactNode; title?: ReactNode }) {
+export function Sheet({ open, onClose, children, title }: { open: boolean; onClose: () => void | boolean | Promise<boolean>; children: ReactNode; title?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   const wrap = useRef<HTMLDivElement>(null)
   const closeRef = useRef(onClose)
@@ -120,7 +121,10 @@ export function Sheet({ open, onClose, children, title }: { open: boolean; onClo
         closing = true
         sheet.style.transform = 'translateY(100%)'
         bg.style.backgroundColor = 'rgba(0,0,0,0)'
-        setTimeout(() => closeRef.current(), 200)
+        setTimeout(() => {
+          // onClose може відмовити (незбережені зміни → «Скасувати») — тоді шторка повертається на місце
+          Promise.resolve(closeRef.current()).then(r => { if (r === false) { closing = false; sheet.style.transform = ''; bg.style.backgroundColor = '' } })
+        }, 200)
       } else {
         sheet.style.transform = ''
         bg.style.backgroundColor = ''
@@ -145,12 +149,12 @@ export function Sheet({ open, onClose, children, title }: { open: boolean; onClo
 
   if (!open) return null
   return (
-    <div className="sheet-wrap" ref={wrap} onClick={onClose}>
+    <div className="sheet-wrap" ref={wrap} onClick={() => { void onClose() }}>
       <div className="sheet" ref={ref} onClick={e => e.stopPropagation()} role="dialog">
         <div className="sheet-grab"><div className="sheet-handle" /></div>
         <div className="sheet-top">
           {title ? <div className="sheet-title">{title}</div> : <span />}
-          <button className="icon-btn sm" onClick={onClose} aria-label="Закрити"><Icon name="x" size={20} color="var(--muted)" /></button>
+          <button className="icon-btn sm" onClick={() => { void onClose() }} aria-label="Закрити"><Icon name="x" size={20} color="var(--muted)" /></button>
         </div>
         {children}
       </div>
@@ -209,13 +213,17 @@ export function Label({ children }: { children: ReactNode }) {
   return <div className="label">{children}</div>
 }
 
+/** Показати тост з будь-якого місця (App підписується через toastBus) */
+export const toastBus: { show: null | ((t: { text: string; undo?: () => void }) => void) } = { show: null }
+export function showToast(text: string, undo?: () => void) { toastBus.show?.({ text, undo }) }
+
 export function Toast({ text, action, onAction, onClose }: { text: string; action?: string; onAction?: () => void; onClose: () => void }) {
   useEffect(() => {
     const t = setTimeout(onClose, 8000)
     return () => clearTimeout(t)
   }, [onClose])
   return (
-    <div className="toast">
+    <div className="toast" role="status" aria-live="polite">
       <span>{text}</span>
       {action && <button onClick={() => { onAction?.(); onClose() }}>{action}</button>}
     </div>

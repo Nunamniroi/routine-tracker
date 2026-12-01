@@ -92,7 +92,9 @@ export function AchievementsScreen() {
       <Segmented value={tab} onChange={setTab} options={[['habit', 'Справи'], ['abst', 'Не роблю']]} />
       {list.length
         ? list.map(t => <TrackCard key={t.scope + t.refId} t={t} earned={earned} onReset={() => reset(trackKey(t.scope, t.refId))} />)
-        : <div className="muted center pad">Тут поки порожньо.</div>}
+        : <div className="muted center pad">{tab === 'habit'
+          ? 'Ще немає справ. Додай справу на екрані «Сьогодні» — першу медаль отримаєш за 1 день поспіль.'
+          : 'Ще немає звичок «не роблю». Додай її у вкладці «Не роблю» — першу медаль отримаєш за добу без зриву.'}</div>}
     </div>
   )
 }

@@ -7,7 +7,7 @@ import { useStore } from '../lib/store'
 import { activeHabits, dayNeed, dayParts, globalStreak, habitStreak, isPaused, isScheduled, bestValue, isMandatory } from '../lib/streaks'
 import type { Habit, Routine } from '../lib/types'
 import { DAYS, addDays, fmtDuration, humanDate, plural } from '../lib/date'
-import { Icon } from '../ui/kit'
+import { Icon, showToast } from '../ui/kit'
 import { MoodCard } from './MoodCard'
 import { Flame } from '../ui/Flame'
 import type { Overlay } from '../App'
@@ -25,7 +25,7 @@ export function streakLabel(n: number, unit: 'days' | 'weeks') {
 let openRowClose: (() => void) | null = null
 let swipedAt = 0
 
-export function HabitRow({ h, dateKey, onOpen }: { h: Habit; dateKey: string; onOpen: (o: Overlay) => void }) {
+export function HabitRow({ h, dateKey, onOpen, hint }: { h: Habit; dateKey: string; onOpen: (o: Overlay) => void; hint?: boolean }) {
   const { state, today, setEntry } = useStore()
   const entry = state.days[dateKey]?.entries[h.id]
   const st = habitStreak(state, h, today)
@@ -36,7 +36,11 @@ export function HabitRow({ h, dateKey, onOpen }: { h: Habit; dateKey: string; on
 
   const toggle = () => {
     if (justDragged()) return
-    if (done) setEntry(dateKey, h.id, null)
+    if (done) {
+      setEntry(dateKey, h.id, null)
+      // знята відмітка з записаним часом/числом — даємо повернути, щоб значення не загубилось
+      if (entry?.value != null) { const back = entry; showToast(`Відмітку знято: ${h.name}`, () => setEntry(dateKey, h.id, back)) }
+    }
     else if (h.valueRequired && h.kind !== 'check') onOpen({ type: 'value', habitId: h.id, key: dateKey })
     else setEntry(dateKey, h.id, { done: true, value: entry?.value })
   }
@@ -70,6 +74,16 @@ export function HabitRow({ h, dateKey, onOpen }: { h: Habit; dateKey: string; on
     document.addEventListener('touchstart', onDown, { passive: true }); document.addEventListener('mousedown', onDown)
     return () => { document.removeEventListener('touchstart', onDown); document.removeEventListener('mousedown', onDown) }
   }, [open])
+  // одноразовий натяк: рядок виїжджає вліво, показує значок, і повертається
+  useEffect(() => {
+    if (!hint) return
+    try { if (localStorage.getItem('swipe-hint')) return } catch { return }
+    const done = () => { try { localStorage.setItem('swipe-hint', '1') } catch { /* empty */ } }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { done(); return }
+    const t1 = setTimeout(() => paint(-SW, true), 900)
+    const t2 = setTimeout(() => { paint(0, true); done() }, 2100)
+    return () => { clearTimeout(t1); clearTimeout(t2) }
+  }, [hint]) // eslint-disable-line react-hooks/exhaustive-deps
   const ts = (e: React.TouchEvent) => { const t = e.touches[0]; g.current = { x0: t.clientX, y0: t.clientY, base: open ? -SW : 0, off: open ? -SW : 0, mode: 'idle' } }
   const tm = (e: React.TouchEvent) => {
     const t = e.touches[0], st = g.current
@@ -88,10 +102,10 @@ export function HabitRow({ h, dateKey, onOpen }: { h: Habit; dateKey: string; on
   return (
     <div className="hrow-wrap" ref={wrap} onTouchStart={ts} onTouchMove={tm} onTouchEnd={te} onTouchCancel={te}>
       <div className="hrow-acts" ref={acts} style={{ opacity: 0, pointerEvents: 'none' }}>
-        <button className="hrow-act" aria-label="Налаштування справи" onClick={() => { setO(false); onOpen({ type: 'habit', habitId: h.id }) }}><Icon name="sliders" size={28} /></button>
+        <button className="hrow-act" aria-label="Налаштування справи" onClick={() => { setO(false); onOpen({ type: 'habit', habitId: h.id }) }}><Icon name="edit" size={28} /></button>
       </div>
     <div ref={row} className={'hrow' + (grace ? ' grace' : '') + (isPr ? ' mand' : '')}>
-      <button className={'check' + (done ? ' done' : grace ? ' grace' : '')} onClick={toggle} aria-label={done ? 'Зняти відмітку' : 'Відмітити'}>
+      <button className={'check' + (done ? ' done' : grace ? ' grace' : '')} onClick={toggle} aria-label={`${done ? 'Зняти відмітку' : 'Відмітити'}: ${h.name}`} aria-pressed={done}>
         {done && <Icon name="check" size={16} color="var(--on-accent)" />}
       </button>
       <button className="hrow-body" onClick={tapBody}>
@@ -114,17 +128,17 @@ export function HabitRow({ h, dateKey, onOpen }: { h: Habit; dateKey: string; on
   )
 }
 
-function SortableRow({ h, dateKey, onOpen }: { h: Habit; dateKey: string; onOpen: (o: Overlay) => void }) {
+function SortableRow({ h, dateKey, onOpen, hint }: { h: Habit; dateKey: string; onOpen: (o: Overlay) => void; hint?: boolean }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: h.id })
   return (
     <div ref={setNodeRef} className="sortable" {...attributes} {...listeners}
       style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.3 : 1 }}>
-      <HabitRow h={h} dateKey={dateKey} onOpen={onOpen} />
+      <HabitRow h={h} dateKey={dateKey} onOpen={onOpen} hint={hint} />
     </div>
   )
 }
 
-function Section({ routine, habits, onOpen, collapsed, onToggle, dragging }: { routine: Routine; habits: Habit[]; onOpen: (o: Overlay) => void; collapsed: boolean; onToggle: () => void; dragging: boolean }) {
+function Section({ routine, habits, onOpen, collapsed, onToggle, dragging, hintId }: { routine: Routine; habits: Habit[]; onOpen: (o: Overlay) => void; collapsed: boolean; onToggle: () => void; dragging: boolean; hintId?: string }) {
   const { state, today } = useStore()
   const { setNodeRef, isOver } = useDroppable({ id: routine })
   const doneN = habits.filter(h => state.days[today]?.entries[h.id]?.done).length
@@ -160,7 +174,7 @@ function Section({ routine, habits, onOpen, collapsed, onToggle, dragging }: { r
         <Icon name="chevu" size={16} color="var(--muted)" />
       </button>
       <SortableContext id={routine} items={habits.map(h => h.id)} strategy={verticalListSortingStrategy}>
-        {habits.map(h => <SortableRow key={h.id} h={h} dateKey={today} onOpen={onOpen} />)}
+        {habits.map(h => <SortableRow key={h.id} h={h} dateKey={today} onOpen={onOpen} hint={h.id === hintId} />)}
       </SortableContext>
       {dragging && !habits.length && <div className="drop-empty">Перетягни сюди</div>}
     </div>
@@ -188,6 +202,7 @@ export function Today({ onOpen }: { onOpen: (o: Overlay) => void }) {
 
   const { update } = useStore()
   const [drag, setDrag] = useState<{ id: string; items: Record<Routine, string[]> } | null>(null)
+  const [dragLearned, setDragLearned] = useState(() => { try { return !!localStorage.getItem('drag-hint-done') } catch { return false } })
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 300, tolerance: 8 } }),
@@ -227,6 +242,8 @@ export function Today({ onOpen }: { onOpen: (o: Overlay) => void }) {
     }
     setDrag(null)
     if (JSON.stringify(items) === JSON.stringify(base)) return
+    // перше вдале перетягування — підказка «Утримуй справу…» більше не потрібна
+    if (!dragLearned) { setDragLearned(true); try { localStorage.setItem('drag-hint-done', '1') } catch { /* empty */ } }
     update(s => {
       const shown = new Set([...items.morning, ...items.evening])
       const hidden = (r: Routine) => s.habits.filter(h => !h.archived && h.routine === r && !shown.has(h.id)).sort((x, y) => x.order - y.order).map(h => h.id)
@@ -260,6 +277,9 @@ export function Today({ onOpen }: { onOpen: (o: Overlay) => void }) {
   const extra = need.total - need.morning - need.evening
   if (extra > 0) needParts.push(needParts.length ? `ще ${extra} ${extra === 1 ? 'будь-яка' : 'будь-які'}` : `${extra} ${plural(extra, ['справа', 'справи', 'справ'])}`)
   const order: Routine[] = eveningFirst ? ['evening', 'morning'] : ['morning', 'evening']
+  // натяк на свайп — першому видимому рядку першої розгорнутої секції
+  const firstOpen = order.find(r => !(r === 'morning' ? morningCollapsed : eveningCollapsed) && cur[r].length)
+  const hintId = firstOpen ? cur[firstOpen][0] : undefined
 
   if (!all.length) return <Empty onOpen={onOpen} />
 
@@ -271,7 +291,7 @@ export function Today({ onOpen }: { onOpen: (o: Overlay) => void }) {
           <h1>Сьогодні</h1>
           <button className="link small" onClick={() => onOpen({ type: 'day', key: addDays(today, -1) })}><Icon name="edit" size={14} /> Відмітити вчора</button>
         </div>
-        <button className="icon-btn" onClick={() => onOpen({ type: 'settings' })} aria-label="Налаштування"><Icon name="sliders" size={24} color="var(--muted)" /></button>
+        <button className="icon-btn" onClick={() => onOpen({ type: 'settings' })} aria-label="Налаштування"><Icon name="gear" size={24} color="var(--muted)" /></button>
       </div>
 
       <div className="card streak-card">
@@ -309,13 +329,13 @@ export function Today({ onOpen }: { onOpen: (o: Overlay) => void }) {
         {order.map(r => {
           const list = cur[r].map(byId).filter(Boolean)
           const col = r === 'morning' ? morningCollapsed : eveningCollapsed
-          return <Section key={r} routine={r} habits={list} collapsed={col} onToggle={() => toggle(r, col)} onOpen={onOpen} dragging={!!drag} />
+          return <Section key={r} routine={r} habits={list} collapsed={col} onToggle={() => toggle(r, col)} onOpen={onOpen} dragging={!!drag} hintId={hintId} />
         })}
         <DragOverlay>
           {drag ? <div className="drag-ghost"><HabitRow h={byId(drag.id)} dateKey={today} onOpen={() => {}} /></div> : null}
         </DragOverlay>
       </DndContext>
-      {!drag && <div className="muted small center hint">Утримуй справу, щоб перетягнути</div>}
+      {!drag && !dragLearned && <div className="muted small center hint">Утримуй справу, щоб перетягнути</div>}
 
       <MoodCard dateKey={today} />
 
@@ -329,7 +349,7 @@ function Empty({ onOpen }: { onOpen: (o: Overlay) => void }) {
     <div className="page empty">
       <div className="page-head">
         <h1>Сьогодні</h1>
-        <button className="icon-btn" onClick={() => onOpen({ type: 'settings' })} aria-label="Налаштування"><Icon name="sliders" size={24} color="var(--muted)" /></button>
+        <button className="icon-btn" onClick={() => onOpen({ type: 'settings' })} aria-label="Налаштування"><Icon name="gear" size={24} color="var(--muted)" /></button>
       </div>
       <div className="empty-icon"><Icon name="flame" size={64} color="var(--border)" /></div>
       <h2>Почнемо з малого</h2>

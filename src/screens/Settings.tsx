@@ -1,10 +1,10 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useStore, uid, emptyState, parseBackup } from '../lib/store'
 import { activeHabits, isMandatory, rulesOf, setMandatory } from '../lib/streaks'
 import { addDays, cmpKey, humanDate, diffDays, plural, DAYS } from '../lib/date'
 import type { Habit, HabitKind, Routine, State, TimerMode } from '../lib/types'
 import { Chips, DurationInput, Icon, Label, Screen, Segmented, Sheet, Stepper, Switch, parseDuration } from '../ui/kit'
-import { ask } from '../ui/confirm'
+import { ask, askLeave, inform, leaveGuard } from '../ui/confirm'
 import { fmtDuration } from '../lib/date'
 import type { Overlay } from '../App'
 import { THEME_NAMES, themeBounds } from '../ui/theme'
@@ -53,7 +53,7 @@ export function SettingsScreen({ onClose, onOpen }: { onClose: () => void; onOpe
     try {
       const data = await parseBackup(f)
       if (await ask('Замінити всі поточні дані даними з копії?')) replaceState(data)
-    } catch { alert('Не вдалося прочитати файл копії') }
+    } catch { void inform('Не вдалося прочитати файл. Обери файл резервної копії, який зберіг застосунок, — його назва починається з «routine-backup-» і закінчується на «.json».') }
   }
 
   return (
@@ -145,10 +145,10 @@ export function SettingsScreen({ onClose, onOpen }: { onClose: () => void; onOpe
         <div className="row-between small">
           <span className="muted">Місце: {(st.place ?? KYIV).name}</span>
           <button className="link small" onClick={() => {
-            if (!navigator.geolocation) return alert('Телефон не дає визначити місце')
+            if (!navigator.geolocation) { void inform('Телефон не дає визначити місце. Лишаю Київ — схід і захід сонця рахуються для нього.'); return }
             navigator.geolocation.getCurrentPosition(
               pos => set(x => { x.place = { lat: Math.round(pos.coords.latitude * 100) / 100, lon: Math.round(pos.coords.longitude * 100) / 100, name: 'моє місце (GPS)' } }),
-              () => alert('Не вдалося визначити місце — лишаю Київ'),
+              () => void inform('Не вдалося визначити місце. Перевір, чи дозволено застосунку доступ до геолокації в налаштуваннях телефону, і спробуй ще. Поки лишаю Київ.'),
               { timeout: 15000, maximumAge: 7 * 86400000 })
           }}>Визначити за GPS</button>
         </div>
@@ -226,14 +226,42 @@ export function HabitEdit({ habitId, onClose }: { habitId: string | null; onClos
   const p = (patch: Partial<Habit>) => setH(x => ({ ...x, ...patch }))
   const sType = h.schedule.type
   const days = h.schedule.type === 'weekdays' ? h.schedule.days : []
-  const valid = h.name.trim().length > 0 && !(h.schedule.type === 'weekdays' && !days.length)
+  // помилки показуємо біля полів після спроби зберегти (кнопка завжди активна)
+  const [showErr, setShowErr] = useState(false)
+  const goalVal = goalText.trim() ? (h.kind === 'time' ? parseDuration(goalText) : Number(goalText.replace(',', '.'))) : undefined
+  const nameErr = !h.name.trim() ? 'Введи назву справи' : ''
+  const daysErr = h.schedule.type === 'weekdays' && !days.length ? 'Обери хоча б один день' : ''
+  const goalErr = h.kind !== 'check' && goalText.trim() && (goalVal == null || isNaN(goalVal) || goalVal <= 0)
+    ? (h.kind === 'time' ? 'Ціль має бути більшою за нуль' : 'Ціль — число більше нуля, наприклад 5') : ''
+  const valid = !nameErr && !daysErr && !goalErr
+  const [initial] = useState(() => JSON.stringify({ h, goalText }))
+  const dirty = JSON.stringify({ h, goalText }) !== initial
 
-  const save = () => {
-    const goal = goalText.trim() ? (h.kind === 'time' ? parseDuration(goalText) : Number(goalText.replace(',', '.'))) : undefined
-    upsertHabit({ ...h, name: h.name.trim(), goal: goal && !isNaN(goal) ? goal : undefined })
+  /** Зберегти без закриття. false — користувач передумав (дата початку) */
+  const persist = async (): Promise<boolean> => {
+    if (ex && h.createdAt > ex.createdAt) {
+      let n = 0
+      for (const [k, d] of Object.entries(state.days)) if (k >= ex.createdAt && k < h.createdAt && d.entries[h.id]?.done) n++
+      if (n && !(await ask(`${n} ${plural(n, ['відмітка', 'відмітки', 'відміток'])} до ${humanDate(h.createdAt, false)} перестануть рахуватися в стріку й статистиці. Самі відмітки не видаляються. Змінити дату початку?`, { ok: 'Змінити', danger: false }))) return false
+    }
+    upsertHabit({ ...h, name: h.name.trim(), goal: goalVal && !isNaN(goalVal) ? goalVal : undefined })
     if (h.schedule.type === 'perWeek' && ex && isMandatory(state, ex, today)) update(s => setMandatory(s, h.id, false, today))
-    onClose()
+    return true
   }
+  const save = async () => {
+    if (!valid) { setShowErr(true); return }
+    if (await persist()) onClose()
+  }
+  /** Вихід із незбереженими змінами: «Зберегти» / «Не зберігати» / лишитися */
+  const leave = async (): Promise<boolean> => {
+    if (!dirty) return true
+    const r = await askLeave()
+    if (r === 'discard') return true
+    if (r === 'save') { if (!valid) { setShowErr(true); return false } return persist() }
+    return false
+  }
+  const tryClose = async () => { if (await leave()) onClose() }
+  useEffect(() => { if (!dirty) return; leaveGuard.fn = leave; return () => { leaveGuard.fn = null } })
 
   const allDays = h.schedule.type === 'daily'
   const dayOn = (i: number) => allDays || days.includes(i)
@@ -247,10 +275,11 @@ export function HabitEdit({ habitId, onClose }: { habitId: string | null; onClos
   const kindHint = h.kind === 'check' ? 'Просто галочка: зробив — відмітив.' : h.kind === 'time' ? 'Записуєш, скільки часу — таймером або вручну.' : 'Записуєш число: кілометри, повтори, сторінки.'
 
   return (
-    <Screen title="" onBack={onClose}>
+    <Screen title="" onBack={tryClose}>
       <div className="hf">
         <h1 className="hf-title">{ex ? 'Справа' : 'Нова справа'}</h1>
-        <input className="input hf-name" value={h.name} placeholder="Назва справи" onChange={e => p({ name: e.target.value })} autoFocus={!ex} />
+        <input className={'input hf-name' + (showErr && nameErr ? ' invalid' : '')} value={h.name} placeholder="Назва справи" onChange={e => p({ name: e.target.value })} autoFocus={!ex} aria-invalid={!!(showErr && nameErr)} />
+        {showErr && nameErr && <div className="field-error" role="alert">{nameErr}</div>}
 
         <Sec title="Рутина" />
         <Segmented value={h.routine} onChange={(v: Routine) => p({ routine: v })} options={[['morning', 'Ранок'], ['evening', 'Вечір']]} />
@@ -276,6 +305,7 @@ export function HabitEdit({ habitId, onClose }: { habitId: string | null; onClos
               ? <DurationInput value={goalText} onChange={setGoalText} autoFocus={!goalText} label="Ціль на день" />
               : <input className="input" inputMode="decimal" value={goalText} placeholder="Ціль — наприклад, 5" onChange={e => setGoalText(e.target.value)} autoFocus={!goalText} />
           )}
+          {showErr && goalErr && <div className="field-error" role="alert">{goalErr}</div>}
           <div className="hf-row"><div className="list-main"><div>Значення обовʼязкове</div><div className="hf-hint">вимкнено — галочка без цифри теж рахується</div></div>
             <Switch on={!!h.valueRequired} onChange={v => p({ valueRequired: v })} /></div>
         </>}
@@ -286,6 +316,7 @@ export function HabitEdit({ habitId, onClose }: { habitId: string | null; onClos
           <div className="hf-days">
             {WD.map((d, i) => <button key={d} className={'hf-day' + (dayOn(i) ? ' on' : '')} onClick={() => toggleDay(i)} aria-pressed={dayOn(i)}>{d}</button>)}
           </div>
+          {showErr && daysErr && <div className="field-error" role="alert">{daysErr}</div>}
           <div className="hf-hint">{allDays ? 'Щодня' : days.length ? `${days.map(i => WD[i]).join(', ')} · ${days.length} ${plural(days.length, ['день', 'дні', 'днів'])} на тиждень` : 'Обери хоча б один день'}</div>
           <button className="link muted small hf-link" onClick={() => p({ schedule: { type: 'perWeek', n: 3 } })}>Або N разів на тиждень, у будь-які дні</button>
         </> : <>
@@ -301,7 +332,7 @@ export function HabitEdit({ habitId, onClose }: { habitId: string | null; onClos
         <input className="input hf-date" type="date" value={h.createdAt} onChange={e => e.target.value && p({ createdAt: e.target.value })} />
         <div className="hf-hint">Статистика рахується з цього дня. Можна обрати майбутню дату — справа зʼявиться тоді.</div>
 
-        <button className="btn primary hf-save" disabled={!valid} onClick={save}>{ex ? 'Зберегти' : 'Додати справу'}</button>
+        <button className="btn primary hf-save" onClick={save}>{ex ? 'Зберегти' : 'Додати справу'}</button>
         {ex && <button className="btn ghost danger" onClick={async () => {
           if (await ask(`Архівувати «${ex.name}»? Історія збережеться, але справа зникне зі списку.`)) { update(s => { s.habits.find(x => x.id === ex.id)!.archived = true; setMandatory(s, ex.id, false, today) }); onClose() }
         }}>Архівувати справу</button>}

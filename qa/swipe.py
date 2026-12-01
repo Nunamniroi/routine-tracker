@@ -13,8 +13,9 @@ async def main():
         pg = await ctx.new_page(); errs=[]
         pg.on('pageerror', lambda e: errs.append(str(e)))
         cdp = await ctx.new_cdp_session(pg)
+        await ctx.add_init_script("try { localStorage.setItem('swipe-hint', '1') } catch (e) {}")
         await pg.goto('http://localhost:4173/'); await pg.wait_for_timeout(700)
-        await pg.get_by_text('Завантажити мою рутину').click(); await pg.wait_for_timeout(500)
+        await pg.get_by_text('Спробувати приклад').click(); await pg.wait_for_timeout(500)
         await pg.evaluate('window.scrollTo(0, 200)'); await pg.wait_for_timeout(200)
         sy0 = await pg.evaluate('scrollY')
         await pg.locator('.hrow').filter(has_text='Прогулянка').locator('.pill').tap(); await pg.wait_for_timeout(400)

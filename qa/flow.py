@@ -12,6 +12,7 @@ async def main():
         b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
         ctx = await b.new_context(viewport={'width':384,'height':844}, device_scale_factor=2, is_mobile=True, has_touch=True, locale='uk-UA', timezone_id='Europe/Kyiv', accept_downloads=True)
         pg = await ctx.new_page(); errs=[]
+        await ctx.add_init_script("try { localStorage.setItem('swipe-hint', '1') } catch (e) {}")
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
         await pg.add_init_script("new MutationObserver(() => { const b = document.querySelector('.confirm-btns button:last-child'); if (b) b.click() }).observe(document, { subtree: true, childList: true })")

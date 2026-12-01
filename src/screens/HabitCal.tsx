@@ -35,7 +35,7 @@ export function HabitCal({ habitId, onClose, onOpen }: { habitId: string; onClos
 
   return (
     <Screen title={h.name} onBack={onClose}
-      right={<button className="icon-btn" onClick={() => onOpen({ type: 'habit', habitId: h.id })} aria-label="Налаштування справи"><Icon name="sliders" size={26} /></button>}>
+      right={<button className="icon-btn" onClick={() => onOpen({ type: 'habit', habitId: h.id })} aria-label="Налаштування справи"><Icon name="edit" size={26} /></button>}>
       <div className="card hc-top">
         <div className="hc-stat">
           <div className="hc-num fire"><Flame days={unitW ? st.count * 7 : st.count} min={22} max={30} />{st.count}</div>

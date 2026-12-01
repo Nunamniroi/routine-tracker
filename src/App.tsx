@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { StoreProvider, parseBackup, presetHabits, useStore } from './lib/store'
-import { Icon, Toast } from './ui/kit'
+import { Icon, Toast, toastBus } from './ui/kit'
 import { applyTheme } from './ui/theme'
-import { ConfirmHost } from './ui/confirm'
+import { ConfirmHost, inform, leaveGuard } from './ui/confirm'
 import { Today } from './screens/Today'
 import { ValueSheet } from './screens/ValueSheet'
 import { Timer } from './screens/Timer'
@@ -39,6 +39,7 @@ function Shell() {
   const open = useCallback((o: Overlay) => setStack(s => [...s, o]), [])
   const close = useCallback(() => setStack(s => s.slice(0, -1)), [])
   const closeToast = useCallback(() => setToast(null), [])
+  useEffect(() => { toastBus.show = setToast; return () => { toastBus.show = null } }, [])
   // кнопка «Назад» на Android закриває верхній екран/шторку, а не застосунок
   const depth = useRef(0)
   const ignore = useRef(0)
@@ -49,7 +50,15 @@ function Shell() {
   useEffect(() => {
     const onPop = () => {
       if (ignore.current > 0) { ignore.current--; return }
-      if (depth.current > 0) { depth.current--; setStack(s => s.slice(0, -1)) }
+      if (depth.current <= 0) return
+      const guard = leaveGuard.fn
+      if (guard) {
+        // незбережені зміни: повертаємо запис історії й питаємо; закриваємо лише якщо дозволили
+        history.pushState({ overlay: depth.current }, '')
+        guard().then(ok => { if (ok) setStack(s => s.slice(0, -1)) })
+        return
+      }
+      depth.current--; setStack(s => s.slice(0, -1))
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
@@ -102,13 +111,13 @@ function Shell() {
         <div className="empty-icon"><Icon name="flame" size={72} color="var(--fire)" /></div>
         <h1 className="center">Трекер рутини</h1>
         <p className="muted center">Стріки з пощадою, таймер для практик, «не роблю» і статистика. Усе зберігається на цьому телефоні й працює без інтернету.</p>
-        <button className="btn primary" onClick={() => update(s => { s.habits = presetHabits(today); s.onboarded = true })}>Завантажити мою рутину (11 справ)</button>
-        <button className="btn ghost" onClick={() => update(s => { s.onboarded = true })}>Почати з нуля</button>
+        <button className="btn primary" onClick={() => update(s => { s.onboarded = true })}>Почати з нуля</button>
+        <button className="btn ghost" onClick={() => update(s => { s.habits = presetHabits(today); s.onboarded = true })}>Спробувати приклад (4 справи)</button>
         <p className="muted small center">Справи потім можна змінити в налаштуваннях.</p>
         <button className="link small center-self" onClick={() => restoreRef.current?.click()}><Icon name="undo" size={14} /> Відновити з резервної копії</button>
         <input ref={restoreRef} type="file" accept="application/json,.json" hidden onChange={async e => {
           const f = e.target.files?.[0]; if (!f) return
-          try { replaceState(await parseBackup(f)) } catch { alert('Не вдалося прочитати файл копії') }
+          try { replaceState(await parseBackup(f)) } catch { void inform('Не вдалося прочитати файл. Обери файл резервної копії, який зберіг застосунок, — його назва починається з «routine-backup-» і закінчується на «.json».') }
         }} />
       </div>
     )
