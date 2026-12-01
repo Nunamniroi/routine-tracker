@@ -87,25 +87,45 @@ export function SettingsScreen({ onClose, onOpen }: { onClose: () => void; onOpe
         {(() => {
           const r = rulesOf(state)
           const hs = activeHabits(state)
-          const mand = (rt: string) => hs.filter(h => h.routine === rt && isMandatory(state, h, today))
-          const mandM = mand('morning'), mandE = mand('evening')
-          const nM = hs.filter(h => h.routine === 'morning').length - mandM.length
-          const nE = hs.filter(h => h.routine === 'evening').length - mandE.length
           const setR = (patch: Partial<typeof r>) => update(x => { x.settings.rules = { ...rulesOf(x), ...patch } })
-          const base = mandM.length + mandE.length + r.morningMin + r.eveningMin
-          const names = (l: typeof hs) => l.map(h => `«${h.name}»`).join(', ')
-          const reqM = `${mandM.length ? `${mandM.length} обовʼязк. + ` : ''}${r.morningMin} на вибір`
-          const reqE = `${mandE.length ? `${mandE.length} обовʼязк. + ` : ''}${r.eveningMin} на вибір`
+          const part = (rt: 'morning' | 'evening') => {
+            const isM = rt === 'morning'
+            const all = hs.filter(h => h.routine === rt && h.schedule.type !== 'perWeek')
+            const pr = all.filter(h => isMandatory(state, h, today))
+            const min = Math.min(isM ? r.morningMin : r.eveningMin, all.length)
+            const names = pr.map(h => h.name)
+            const any = (n: number) => `${n} ${plural(n, ['будь-яка', 'будь-які', 'будь-яких'])}`
+            const join = (l: string[]) => l.length > 1 ? `${l.slice(0, -1).join(', ')} і ${l[l.length - 1]}` : l[0]
+            const summary = min === 0 ? 'Рутина не обовʼязкова для вогника'
+              : !pr.length ? any(min)
+              : min >= pr.length ? `${join(names)}${min > pr.length ? ` + ще ${any(min - pr.length)}` : ''}`
+              : min === 1 ? `одна з: ${names.join(' чи ')}` : `${min} з: ${names.join(', ')}`
+            return (
+              <div key={rt} className="rule-block">
+                <div className="list-row">
+                  <Icon name={isM ? 'sun' : 'moon'} size={18} color={isM ? 'var(--morning)' : 'var(--evening)'} />
+                  <div className="list-main"><div>{isM ? 'Ранок' : 'Вечір'} — мінімум справ</div><div className="muted small">усього {all.length}</div></div>
+                  <Stepper value={min} min={0} max={all.length} onChange={v => setR(isM ? { morningMin: v } : { eveningMin: v })} />
+                </div>
+                <div className="rule-prio">
+                  <div className="muted small">Пріоритетні йдуть у мінімум першими — тапни, щоб обрати</div>
+                  <div className="rule-chips">
+                    {all.map(h => {
+                      const on = pr.some(x => x.id === h.id)
+                      return <button key={h.id} className={'rule-chip' + (on ? ' on' : '')} aria-pressed={on} onClick={() => update(x => setMandatory(x, h.id, !on, today))}>{h.name}</button>
+                    })}
+                  </div>
+                  <div className="rule-sum"><span className="muted">Для вогника:</span> {summary}</div>
+                </div>
+              </div>
+            )
+          }
           return <>
-            <div className="list-row"><Icon name="sun" size={18} color="var(--morning)" /><div className="list-main"><div>Ранок: на вибір мінімум</div><div className="muted small">{mandM.length ? `+ обовʼязкові: ${names(mandM)}` : `з ${nM}`}</div></div>
-              <Stepper value={r.morningMin} max={nM} onChange={v => setR({ morningMin: v })} /></div>
-            <div className="list-row"><Icon name="moon" size={18} color="var(--evening)" /><div className="list-main"><div>Вечір: на вибір мінімум</div><div className="muted small">{mandE.length ? `+ обовʼязкові: ${names(mandE)}` : `з ${nE}`}</div></div>
-              <Stepper value={r.eveningMin} max={nE} onChange={v => setR({ eveningMin: v })} /></div>
-            <div className="list-row"><Icon name="check" size={18} color="var(--done)" /><div className="list-main"><div>Усього за день мінімум</div><div className="muted small">будь-яких справ, з {hs.length}</div></div>
-              <Stepper value={Math.max(r.totalMin, base)} min={Math.max(1, base)} max={hs.length} onChange={v => setR({ totalMin: v })} /></div>
+            {part('morning')}
+            {part('evening')}
             <div className="list-row"><Icon name="heart" size={18} color="var(--grace)" /><div className="list-main"><div>Пощада</div><div className="muted small">1 неповний день не ламає стрік, 2 поспіль — ламають</div></div>
               <Switch on={r.grace} onChange={v => setR({ grace: v })} /></div>
-            <div className="note small">Вогник за день: ранок — {reqM}, вечір — {reqE}, усього ≥ {Math.max(r.totalMin, base)}. Обовʼязковою справу робиш у її налаштуваннях. Якщо в день заплановано менше — вимога зменшується. Зміна мінімумів перерахує й минулі дні; обовʼязковість — лише з дня, коли її ввімкнули.</div>
+            
           </>
         })()}
       </div>
@@ -204,8 +224,6 @@ export function HabitEdit({ habitId, onClose }: { habitId: string | null; onClos
   })
   const [goalText, setGoalText] = useState(ex?.goal ? (ex.kind === 'time' ? fmtDuration(ex.goal) : String(ex.goal)) : '')
   const p = (patch: Partial<Habit>) => setH(x => ({ ...x, ...patch }))
-  const wasPrio = !!ex && isMandatory(state, ex, today)
-  const [prio, setPrio] = useState(wasPrio)
   const sType = h.schedule.type
   const days = h.schedule.type === 'weekdays' ? h.schedule.days : []
   const valid = h.name.trim().length > 0 && !(h.schedule.type === 'weekdays' && !days.length)
@@ -213,8 +231,7 @@ export function HabitEdit({ habitId, onClose }: { habitId: string | null; onClos
   const save = () => {
     const goal = goalText.trim() ? (h.kind === 'time' ? parseDuration(goalText) : Number(goalText.replace(',', '.'))) : undefined
     upsertHabit({ ...h, name: h.name.trim(), goal: goal && !isNaN(goal) ? goal : undefined })
-    const want = prio && h.schedule.type !== 'perWeek'
-    if (want !== wasPrio) update(s => setMandatory(s, h.id, want, today))
+    if (h.schedule.type === 'perWeek' && ex && isMandatory(state, ex, today)) update(s => setMandatory(s, h.id, false, today))
     onClose()
   }
 
@@ -252,10 +269,10 @@ export function HabitEdit({ habitId, onClose }: { habitId: string | null; onClos
           {!goalOpen ? (
             <button className="hf-add" onClick={() => setGoalOpen(true)}>
               <span className="hf-add-plus">+</span>
-              <span><b>Додати ціль</b><span className="hf-add-sub">{h.kind === 'time' ? 'Напр. 7:00 — сім хвилин' : `Напр. 5${h.unit ? ' ' + h.unit : ''}`}</span></span>
+              <span><b>Додати ціль</b><span className="hf-add-sub">{h.kind === 'time' ? 'Наприклад, 7:00 — сім хвилин' : `Наприклад, 5${h.unit ? ' ' + h.unit : ''}`}</span></span>
             </button>
           ) : (
-            <input className="input" inputMode="decimal" value={goalText} placeholder={h.kind === 'time' ? 'Ціль, хв:сек — напр. 7:00' : 'Ціль — напр. 5'} onChange={e => setGoalText(e.target.value)} autoFocus={!goalText} />
+            <input className="input" inputMode="decimal" value={goalText} placeholder={h.kind === 'time' ? 'Ціль, хвилини:секунди — 7:00' : 'Ціль — наприклад, 5'} onChange={e => setGoalText(e.target.value)} autoFocus={!goalText} />
           )}
           <div className="hf-row"><div className="list-main"><div>Значення обовʼязкове</div><div className="hf-hint">вимкнено — галочка без цифри теж рахується</div></div>
             <Switch on={!!h.valueRequired} onChange={v => p({ valueRequired: v })} /></div>
@@ -281,12 +298,6 @@ export function HabitEdit({ habitId, onClose }: { habitId: string | null; onClos
         <Sec title="Дата початку" />
         <input className="input hf-date" type="date" value={h.createdAt} onChange={e => e.target.value && p({ createdAt: e.target.value })} />
         <div className="hf-hint">Статистика рахується з цього дня. Можна обрати майбутню дату — справа зʼявиться тоді.</div>
-
-        <Sec title="Обовʼязковість" />
-        <div className="hf-row"><div className="list-main"><div>Обовʼязкова справа</div><div className="hf-hint">{sType === 'perWeek'
-          ? 'Недоступно для «N разів на тиждень».'
-          : 'Без неї день не зараховується. Скільки ще справ «на вибір» — у правилах повного дня.'}</div></div>
-          <Switch on={prio && sType !== 'perWeek'} onChange={v => sType !== 'perWeek' && setPrio(v)} /></div>
 
         <button className="btn primary hf-save" disabled={!valid} onClick={save}>{ex ? 'Зберегти' : 'Додати справу'}</button>
         {ex && <button className="btn ghost danger" onClick={async () => {

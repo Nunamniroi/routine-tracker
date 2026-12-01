@@ -47,7 +47,7 @@ function loadPrefs() {
   try { return { minute: true, goal: true, ...JSON.parse(localStorage.getItem(prefKey) || '{}') } } catch { return { minute: true, goal: true } }
 }
 
-export function Timer({ habitId, dateKey, onClose }: { habitId: string; dateKey: string; onClose: () => void }) {
+export function Timer({ habitId, dateKey, onClose, onManual }: { habitId: string; dateKey: string; onClose: () => void; onManual?: () => void }) {
   const { state, setEntry } = useStore()
   const h = state.habits.find(x => x.id === habitId)!
   const storeKey = 'timer-run-' + habitId
@@ -146,6 +146,7 @@ export function Timer({ habitId, dateKey, onClose }: { habitId: string; dateKey:
           <div className="list-row"><span>Сигнал на цілі</span><Switch on={prefs.goal} onChange={v => setPrefs((p: typeof prefs) => ({ ...p, goal: v }))} /></div>
         </div>
         <div className="muted small center">Екран не гасне, поки таймер іде. Якщо згорнеш застосунок — час рахується далі.</div>
+        {onManual && !running && elapsed === 0 && <button className="link center-block" onClick={() => { localStorage.removeItem(storeKey); onManual() }}><Icon name="edit" size={16} /> Ввести час вручну</button>}
       </div>
 
       <div className="timer-actions">

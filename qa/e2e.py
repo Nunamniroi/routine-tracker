@@ -34,6 +34,23 @@ async def dismiss(pg):
 async def expand(pg):
     while await pg.get_by_text('розгорнути').count():
         await pg.get_by_text('розгорнути').first.click(); await pg.wait_for_timeout(250)
+async def hswipe(pg, loc, dx=-160, steps=10, wait=None):
+    """горизонтальний свайп пальцем по елементу (CDP touch)"""
+    cdp = await pg.context.new_cdp_session(pg)
+    await loc.evaluate('e => e.scrollIntoView({ block: "center" })'); await pg.wait_for_timeout(100) if not wait else await wait(100)
+    bx = await loc.bounding_box(); x0 = bx['x'] + bx['width'] * 0.7; y = bx['y'] + bx['height'] / 2
+    await cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x0, 'y': y}]})
+    for i in range(1, steps + 1):
+        await cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove', 'touchPoints': [{'x': x0 + dx * i / steps, 'y': y}]})
+        if wait: await wait(16)
+    await cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+    if wait: await wait(400)
+async def open_settings(pg, name, wait):
+    await hswipe(pg, pg.locator('.hrow-wrap').filter(has_text=name), wait=wait)
+    await pg.locator('.hrow-wrap').filter(has_text=name).get_by_role('button', name='Налаштування справи').click(); await wait(500)
+async def manual_time(pg, name, wait):
+    await pg.locator('.hrow').filter(has_text=name).locator('.pill').click(); await wait(400)
+    await pg.get_by_text('Ввести час вручну').click(); await wait(400)
 async def case(code, title, fn):
     try: await fn()
     except Exception as e: rec(code, title, False, 'CRASH ' + str(e).splitlines()[0])
@@ -61,7 +78,7 @@ async def main():
             st = await state(pg)
             rec('E-02', 'Відмітка справи зберігається після перезапуску', st['days'].get(T, {}).get('entries', {}).get('h1', {}).get('done'))
             await expand(pg)
-            await pg.locator('.hrow').filter(has_text='Стояння на цвяхах').locator('.hrow-body').click(); await pg.wait_for_timeout(300)
+            await manual_time(pg, 'Стояння на цвяхах', pg.wait_for_timeout)
             await pg.locator('.sheet input').first.fill('7'); await pg.get_by_text('Зберегти', exact=True).click(); await pg.wait_for_timeout(400)
             st = await state(pg); v = st['days'][T]['entries'].get('h2', {}).get('value')
             rec('E-03', 'Число без двокрапки = хвилини (7 → 7:00)', v == 420, v)
@@ -289,45 +306,56 @@ async def main():
             rec('E-18', 'Коли день стає повним, список під пальцем не зсувається (день і вечір)', all(abs(d) <= 1 and f for _, d, f in res), res)
         await case('E-18', 'Без стрибків', e18)
 
-        # E-19 Обовʼязкові справи: вмикаються в налаштуваннях справи, виділені в списку, правило «обовʼязкові + на вибір»
+        # E-19 Пріоритетні: обираються в правилах; мінімум рутини набирається спершу з них
         async def e19():
             ctx, pg = await new(b, 'today', clock=datetime.datetime.fromisoformat('2026-12-01T19:30:00+02:00'))
             T = '2026-12-01'
             await expand(pg)
-            async def make_mand(name):
-                await pg.locator('.hrow').filter(has_text=name).locator('.hrow-body').click(); await pg.clock.run_for(400)
-                await pg.locator('.sheet-links button', has_text='Налаштування').click(); await pg.clock.run_for(400)
-                await pg.locator('.hf-row').filter(has_text='Обовʼязкова справа').locator('.switch').click()
-                await pg.locator('.hf-save').click(); await pg.clock.run_for(500)
-                await pg.go_back(); await pg.clock.run_for(500)  # закрити шторку справи
-            await make_mand('Масаж Живота')
+            async def rules_do(fn):
+                await pg.locator('.page-head .icon-btn').first.click(); await pg.clock.run_for(500)
+                r = await fn(pg.locator('.rule-block').first); await pg.go_back(); await pg.clock.run_for(500); return r
+            async def chip(name):
+                async def f(rb):
+                    await rb.locator('.rule-chip', has_text=name).click(); await pg.clock.run_for(200)
+                return await rules_do(f)
+            ok0 = await pg.locator('.hrow.mand').count() == 0
+            await chip('Масаж Живота')
             st = await state(pg)
             ok1 = st.get('mandatoryLog') == [{'from': T, 'habitId': 'h1', 'on': True}]
             ok2 = await pg.locator('.hrow.mand').count() == 1 and await pg.locator('.hrow.mand').filter(has_text='Масаж Живота').count() == 1 and 'inset' in await pg.locator('.hrow.mand').evaluate('e => getComputedStyle(e).boxShadow')
             nudge = await pg.locator('.banner.evening').inner_text() if await pg.locator('.banner.evening').count() else ''
-            ok3 = '«Масаж Живота»' in nudge and 'ранков' in nudge and 'вечірн' in nudge
-            # обовʼязкова + вечірня, але бракує ранкової «на вибір»
+            ok3 = '«Масаж Живота»' in nudge and 'вечірн' in nudge and 'ранков' not in nudge
+            # мінімум 1 + пріоритетна «Масаж»: інша ранкова справа її не замінює
             await pg.locator('.hrow').filter(has_text='Кіртан вечірній').locator('.check').click(); await pg.clock.run_for(300)
-            await pg.locator('.hrow').filter(has_text='Масаж Живота').locator('.check').click(); await pg.clock.run_for(400); await dismiss(pg)
+            await pg.locator('.hrow').filter(has_text='Холодний душ').locator('.check').click(); await pg.clock.run_for(400); await dismiss(pg)
             ok4 = await pg.get_by_text('День зараховано').count() == 0
-            await pg.locator('.hrow').filter(has_text='Холодний душ').locator('.check').click(); await pg.clock.run_for(600); await dismiss(pg)
+            await pg.locator('.hrow').filter(has_text='Масаж Живота').locator('.check').click(); await pg.clock.run_for(600); await dismiss(pg)
             ok5 = await pg.get_by_text('День зараховано').count() >= 1
-            # друга обовʼязкова — додається, а не замінює
-            await make_mand('Спорт')
-            st = await state(pg)
-            ok6 = len(st['mandatoryLog']) == 2 and await pg.locator('.hrow.mand').count() == 2
-            ok7 = await pg.get_by_text('День зараховано').count() == 0  # «Спорт» ще не зроблено
-            rec('E-19', 'Обовʼязкові: вмикаються в справі, виділені, банер називає їх; день = обовʼязкові + «на вибір»; можна кілька',
-                all([ok1, ok2, ok3, ok4, ok5, ok6, ok7]), [ok1, ok2, ok3, ok4, ok5, ok6, ok7, nudge])
+            # друга пріоритетна при мінімумі 1 — досить однієї з двох
+            await chip('Спорт')
+            ok6 = await pg.locator('.hrow.mand').count() == 2
+            ok7 = await pg.get_by_text('День зараховано').count() >= 1
+            # мінімум 2 → пріоритетні першими: потрібні обидві
+            async def plus(rb):
+                await rb.locator('.stepper').get_by_role('button', name='Більше').click(); await pg.clock.run_for(200)
+                return await rb.locator('.rule-sum').inner_text()
+            summ = await rules_do(plus)
+            ok8 = 'Масаж Живота і Спорт' in summ
+            ok9 = await pg.get_by_text('День зараховано').count() == 0 and await pg.get_by_text('пріоритетних 1 з 2').count() == 1
+            # у формі справи перемикача пріоритету більше немає
+            await hswipe(pg, pg.locator('.hrow-wrap').filter(has_text='Спорт'), wait=pg.clock.run_for)
+            await pg.locator('.hrow-wrap').filter(has_text='Спорт').get_by_role('button', name='Налаштування справи').click(); await pg.clock.run_for(500)
+            ok10 = await pg.get_by_text('Пріоритетна справа').count() == 0
+            rec('E-19', 'Пріоритетні: обираються в правилах, обведені, банер називає їх; мінімум 1 з двома — будь-яка одна, мінімум 2 — обидві; інша справа не замінює; підсумок «Для вогника»',
+                all([ok0, ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8, ok9, ok10]), [ok0, ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8, summ, ok9, ok10, nudge])
             await ctx.close()
-        await case('E-19', 'Обовʼязкові справи', e19)
+        await case('E-19', 'Пріоритетні справи', e19)
 
         # E-20 Календар справи: відкривається, стани днів збігаються з даними, тап по дню відмічає
         async def e20():
             ctx, pg = await new(b, 'history', clock=datetime.datetime.fromisoformat('2026-12-01T12:00:00+02:00'))
             await expand(pg)
-            await pg.locator('.hrow').filter(has_text='Масаж Живота').locator('.hrow-body').click(); await pg.clock.run_for(400)
-            await pg.get_by_role('button', name='Календар').click(); await pg.clock.run_for(500)
+            await pg.locator('.hrow').filter(has_text='Масаж Живота').locator('.hrow-body').click(); await pg.clock.run_for(500)
             ok1 = await pg.locator('.topbar-title').inner_text() == 'Масаж Живота' and await pg.locator('.sheet').count() == 0
             await pg.get_by_role('button', name='Попередній місяць').click(); await pg.clock.run_for(300)
             st = await state(pg)
@@ -341,7 +369,7 @@ async def main():
             ok3 = st['days'][miss]['entries']['h1']['done'] and 'done' in await pg.locator(f'.hc-cell[data-key="{miss}"]').get_attribute('class')
             await pg.go_back(); await pg.clock.run_for(500)
             ok4 = await pg.locator('.screen-overlay').count() == 0 and await pg.locator('.sheet').count() == 0
-            rec('E-20', 'Календар справи: відкривається з картки справи, дні збігаються з даними, тап по пропуску відмічає, «Назад» повертає на «Сьогодні»',
+            rec('E-20', 'Календар справи: відкривається тапом по назві справи, дні збігаються з даними, тап по пропуску відмічає, «Назад» повертає на «Сьогодні»',
                 all([ok1, ok2, ok3, ok4]), [ok1, ok2, mism[:3], ok3, ok4])
             await ctx.close()
         await case('E-20', 'Календар справи', e20)
@@ -441,8 +469,7 @@ async def main():
                 for name in ['Скинути', 'Зберегти']:
                     c = await pg.locator('.timer .btn', has_text=name).evaluate(css); out[name] = contrast(c[0], c[1]) if c[2] == '1' else 'opacity ' + c[2]
                 await pg.go_back(); await pg.wait_for_timeout(400)
-                await pg.locator('.hrow').filter(has_text='Масаж Живота').locator('.hrow-body').click(); await pg.wait_for_timeout(400)
-                await pg.locator('.sheet-links button', has_text='Налаштування').click(); await pg.wait_for_timeout(400)
+                await open_settings(pg, 'Масаж Живота', pg.wait_for_timeout)
                 c = await pg.locator('.btn', has_text='Архівувати справу').evaluate(css); out['Архівувати'] = contrast(c[0], c[1])
                 await pg.locator('.hf-name').fill('')
                 c = await pg.locator('.hf-save').evaluate(css); out['Зберегти (неакт.)'] = contrast(c[0], c[1])
@@ -457,13 +484,76 @@ async def main():
             ctx, pg = await new(b, 'today')
             await expand(pg)
             res = {}
-            for name in ['Прогулянка', 'Холодний душ']:
-                await pg.locator('.hrow').filter(has_text=name).locator('.hrow-body').click(); await pg.wait_for_timeout(500)
-                res[name] = await pg.evaluate("document.activeElement && document.activeElement.tagName")
-                await pg.go_back(); await pg.wait_for_timeout(400)
-            rec('E-25', 'Шторка справи (число/час) відкривається без клавіатури — фокусу в полі немає', all(v != 'INPUT' for v in res.values()), res)
+            await pg.locator('.hrow').filter(has_text='Прогулянка').locator('.pill').click(); await pg.wait_for_timeout(500)
+            res['Прогулянка'] = await pg.evaluate("document.activeElement && document.activeElement.tagName")
+            await pg.go_back(); await pg.wait_for_timeout(400)
+            await manual_time(pg, 'Холодний душ', pg.wait_for_timeout)
+            res['Холодний душ'] = await pg.evaluate("document.activeElement && document.activeElement.tagName")
+            ok_sheet = await pg.locator('.sheet input').count() == 1
+            await pg.go_back(); await pg.wait_for_timeout(400)
+            rec('E-25', 'Шторка справи (число; час — через «Ввести час вручну» з таймера) відкривається без клавіатури', all(v != 'INPUT' for v in res.values()) and ok_sheet, res)
             await ctx.close()
         await case('E-25', 'Без автоклавіатури', e25)
+
+        # E-26 Справа: тап по назві — сторінка справи; свайп уліво — дві кнопки-значки без підписів
+        async def e26():
+            ctx, pg = await new(b, 'today')
+            await expand(pg)
+            w = pg.locator('.hrow-wrap').filter(has_text='Масаж Живота')
+            await w.locator('.hrow-body').click(); await pg.wait_for_timeout(500)
+            ok1 = await pg.locator('.topbar-title').inner_text() == 'Масаж Живота'
+            await pg.go_back(); await pg.wait_for_timeout(400)
+            await hswipe(pg, w, wait=pg.wait_for_timeout)
+            acts = w.locator('.hrow-act')
+            vis = await acts.evaluate_all('es => es.map(e => [getComputedStyle(e.parentElement).opacity, e.innerText.trim(), e.getAttribute("aria-label"), e.getBoundingClientRect().width])')
+            ok2 = len(vis) == 2 and all(v[0] == '1' and v[1] == '' and v[2] and v[3] >= 48 for v in vis)
+            await acts.nth(0).click(); await pg.wait_for_timeout(500)
+            ok3 = await pg.locator('.topbar-title').inner_text() == 'Масаж Живота'
+            await pg.go_back(); await pg.wait_for_timeout(400)
+            ok4 = await w.locator('.hrow').evaluate('e => getComputedStyle(e).transform') in ('none', 'matrix(1, 0, 0, 1, 0, 0)')
+            # відкритий рядок закривається, коли свайпнеш інший; короткий рух — не свайп
+            await hswipe(pg, w, wait=pg.wait_for_timeout)
+            w2 = pg.locator('.hrow-wrap').filter(has_text='Спорт')
+            await hswipe(pg, w2, wait=pg.wait_for_timeout)
+            t1 = await w.locator('.hrow').evaluate('e => getComputedStyle(e).transform')
+            t2 = await w2.locator('.hrow').evaluate('e => getComputedStyle(e).transform')
+            ok5 = t1 in ('none', 'matrix(1, 0, 0, 1, 0, 0)') and t2 not in ('none', 'matrix(1, 0, 0, 1, 0, 0)')
+            await hswipe(pg, w2, dx=200, wait=pg.wait_for_timeout)  # свайп назад закриває
+            ok6 = await w2.locator('.hrow').evaluate('e => getComputedStyle(e).transform') in ('none', 'matrix(1, 0, 0, 1, 0, 0)') and await pg.locator('.screen-overlay').count() == 0
+            rec('E-26', 'Тап по назві — сторінка справи; свайп уліво — 2 великі значки без підписів; відкритий лише один рядок; свайп назад закриває',
+                all([ok1, ok2, ok3, ok4, ok5, ok6]), [ok1, vis, ok3, ok4, t1, t2, ok6])
+            await ctx.close()
+        await case('E-26', 'Свайп по справі', e26)
+
+        # E-27 Без скорочень у підписах: «рек.», «дн.», «тиж.», «міс.», «Сер.», «обовʼязк.», «хв» окремо
+        async def e27():
+            import re
+            bad = re.compile(r'(\bрек\.|\bдн\.?(?=\s|$)|\bтиж\.?(?=\s|$)|\bміс\.|\bСер\.|обовʼязк\.|▶ хв|\bхв:сек|\bНапр\.|\bнапр\.|/тиж)')
+            found = []
+            ctx, pg = await new(b, 'history', theme='night')
+            await expand(pg)
+            async def scan(where):
+                t = await pg.evaluate("document.body.innerText + ' ' + [...document.querySelectorAll('input')].map(i => i.placeholder).join(' ')")
+                for m in bad.finditer(t): found.append((where, t[max(0, m.start() - 20):m.end() + 10].replace('\n', ' ')))
+            await scan('Сьогодні')
+            for tab in ['Не роблю', 'Досягнення', 'Статистика']:
+                await pg.locator('.tab', has_text=tab).click(); await pg.wait_for_timeout(500); await dismiss(pg); await scan(tab)
+            for seg in ['Не роблю', 'Самопочуття']:
+                await pg.locator('.seg-item', has_text=seg).click(); await pg.wait_for_timeout(300); await scan('Статистика/' + seg)
+            await pg.locator('.seg-item', has_text='Рутина').click(); await pg.wait_for_timeout(300)
+            await pg.locator('.ah-row').first.click(); await pg.wait_for_timeout(400); await scan('Сторінка справи')
+            await pg.go_back(); await pg.wait_for_timeout(300)
+            await pg.locator('.tab', has_text='Не роблю').click(); await pg.wait_for_timeout(300)
+            await pg.locator('.card.abst').first.click(); await pg.wait_for_timeout(500); await scan('Не роблю/деталі')
+            await pg.go_back(); await pg.wait_for_timeout(300)
+            await pg.locator('.tab', has_text='Сьогодні').click(); await pg.wait_for_timeout(300)
+            await pg.locator('.page-head .icon-btn').first.click(); await pg.wait_for_timeout(500); await scan('Налаштування')
+            await pg.go_back(); await pg.wait_for_timeout(300)
+            await pg.locator('.dashed').click(); await pg.wait_for_timeout(400); await scan('Нова справа')
+            await pg.get_by_role('button', name='Час').click(); await pg.wait_for_timeout(200); await scan('Нова справа/час')
+            await ctx.close()
+            rec('E-27', 'Ніде немає скорочених підписів (рек., дн., тиж., міс., Сер., обовʼязк., «▶ хв», хв:сек, Напр.)', not found, found[:6])
+        await case('E-27', 'Без скорочень', e27)
 
         await b.close()
 

@@ -176,11 +176,9 @@ describe('налаштовувані правила дня', () => {
     done(s, 'm2', 1)
     expect(dayStatus(s, addDays(T, -1), T)).toBe('full')
   })
-  it('мінімум усього 4', () => {
+  it('старе поле «мінімум усього» більше не діє — лише мінімуми ранку й вечора', () => {
     const s = mk(); s.settings.rules = { morningMin: 1, eveningMin: 1, totalMin: 4, grace: true }
-    done(s, 'm1', 1); done(s, 'e1', 1); done(s, 'e2', 1)
-    expect(dayStatus(s, addDays(T, -1), T)).toBe('partial')
-    done(s, 'm3', 1)
+    done(s, 'm1', 1); done(s, 'e1', 1)
     expect(dayStatus(s, addDays(T, -1), T)).toBe('full')
   })
   it('вечірніх не обовʼязково (0)', () => {
@@ -203,10 +201,10 @@ describe('налаштовувані правила дня', () => {
 describe('spanShort', () => {
   it('показує хвилини, години і дні', async () => {
     const { spanShort } = await import('./streaks')
-    expect(spanShort(30_000)).toBe('0 хв')
-    expect(spanShort(150_000)).toBe('2 хв')
-    expect(spanShort(5 * 3600_000 + 1)).toBe('5 год')
+    expect(spanShort(30_000)).toBe('0 хвилин')
+    expect(spanShort(150_000)).toBe('2 хвилини')
+    expect(spanShort(5 * 3600_000 + 1)).toBe('5 годин')
     expect(spanShort(86400_000 * 21)).toBe('21 день')
-    expect(spanShort(86400_000 * 5, true)).toBe('5 дн.')
+    expect(spanShort(86400_000 * 5, true)).toBe('5 днів')
   })
 })

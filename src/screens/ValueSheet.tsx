@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useStore } from '../lib/store'
 import { habitStreak, bestValue } from '../lib/streaks'
-import { fmtDuration, humanDate } from '../lib/date'
+import { MINS, fmtDuration, humanDate, plural } from '../lib/date'
 import { Icon, Sheet, parseDuration } from '../ui/kit'
 import { fmtValue, streakLabel } from './Today'
 import type { Overlay } from '../App'
@@ -43,13 +43,13 @@ export function ValueSheet({ habitId, dateKey, onClose, onOpen }: { habitId: str
               <Icon name="play" size={18} color="var(--on-accent)" /> Таймер
             </button>
           )}
-          <div className="label">Або вручну (хв:сек або просто хвилини)</div>
+          <div className="label">Або вручну: хвилини:секунди або просто хвилини</div>
           <div className="row gap">
             <input className="input big" inputMode="decimal" placeholder="7:00" value={text} onChange={e => setText(e.target.value)} />
             <button className="btn primary narrow" disabled={!valid} onClick={save}>Зберегти</button>
           </div>
           <div className="chips">
-            {[1, 2, 5, 10, 15, 20, 30].map(m => <button key={m} className="chip" onClick={() => setText(String(m))}>{m} хв</button>)}
+            {[1, 2, 5, 10, 15, 20, 30].map(m => <button key={m} className="chip" onClick={() => setText(String(m))}>{m} {plural(m, MINS)}</button>)}
           </div>
         </>
       )}
@@ -70,9 +70,9 @@ export function ValueSheet({ habitId, dateKey, onClose, onOpen }: { habitId: str
       {h.kind !== 'check' && entry?.done && (
         <button className="btn ghost danger" onClick={() => { setEntry(dateKey, h.id, null); onClose() }}>Зняти відмітку</button>
       )}
-      <div className="row-between sheet-links">
-        <button className="link muted" onClick={() => onOpen({ type: 'habitCal', habitId: h.id })}><Icon name="cal" size={14} /> Календар</button>
-        <button className="link muted" onClick={() => onOpen({ type: 'habit', habitId: h.id })}><Icon name="edit" size={14} /> Налаштування</button>
+      <div className="sheet-links">
+        <button className="sheet-icon" aria-label="Календар справи" onClick={() => onOpen({ type: 'habitCal', habitId: h.id })}><Icon name="cal" size={26} /></button>
+        <button className="sheet-icon" aria-label="Налаштування справи" onClick={() => onOpen({ type: 'habit', habitId: h.id })}><Icon name="sliders" size={26} /></button>
       </div>
     </Sheet>
   )

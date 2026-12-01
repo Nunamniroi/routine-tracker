@@ -29,7 +29,8 @@ async def main():
         await row.locator('.check').click(); await pg.wait_for_timeout(400)
         st = await state(pg); ok('check toggles off', not st['days'].get(today,{}).get('entries',{}).get('h1'))
         # 2. значення вручну
-        await pg.locator('.hrow').filter(has_text='Стояння на цвяхах').locator('.hrow-body').click(); await pg.wait_for_timeout(400)
+        await pg.locator('.hrow').filter(has_text='Стояння на цвяхах').locator('.pill').click(); await pg.wait_for_timeout(400)
+        await pg.get_by_text('Ввести час вручну').click(); await pg.wait_for_timeout(400)
         await pg.screenshot(path=f'{OUT}/value.png')
         await pg.locator('.sheet input').first.fill('5:30'); await pg.get_by_text('Зберегти', exact=True).click(); await pg.wait_for_timeout(500)
         st = await state(pg); e = st['days'][today]['entries'].get('h2', {})
@@ -63,9 +64,9 @@ async def main():
         if await pg.get_by_text('розгорнути').count(): await pg.get_by_text('розгорнути').first.click(); await pg.wait_for_timeout(300)
         # 6. back button closes sheet / no navigation away
         await pg.locator('.hrow').filter(has_text='Спорт').locator('.hrow-body').click(); await pg.wait_for_timeout(400)
-        await pg.screenshot(path=f'{OUT}/value_check.png')
+        await pg.screenshot(path=f'{OUT}/habit_page.png')
         await pg.go_back(); await pg.wait_for_timeout(400)
-        ok('back closes sheet', await pg.locator('.sheet').count() == 0 and 'localhost' in pg.url)
+        ok('back closes habit page', await pg.locator('.screen-overlay').count() == 0 and await pg.locator('.sheet').count() == 0 and 'localhost' in pg.url)
         # 7. нова звичка «не роблю»
         await pg.locator('.tab').nth(1).click(); await pg.wait_for_timeout(300)
         await pg.get_by_text('Додати звичку').click(); await pg.wait_for_timeout(400)

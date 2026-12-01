@@ -3,7 +3,7 @@ import { useStore } from '../lib/store'
 import { abstainStats, activeHabits, dayStatus, fmtSpan, spanShort, globalStreak, habitDots, habitStreak, moodEffects } from '../lib/streaks'
 import { glance, habitRatio, pct, sumRatio, yearReview } from '../lib/insights'
 import { Flame } from '../ui/Flame'
-import { DAYS, WD_SHORT, addDays, fmtKey, monthTitle, plural, weekday, dayKey, humanDate } from '../lib/date'
+import { DAYS, WEEKS, WD_SHORT, addDays, fmtKey, monthTitle, plural, weekday, dayKey, humanDate } from '../lib/date'
 import { Icon, Segmented } from '../ui/kit'
 import type { Overlay } from '../App'
 import { moodColor } from '../ui/colors'
@@ -88,7 +88,6 @@ function Glance() {
   )
 }
 
-const M_SHORT = ['С', 'Л', 'Б', 'К', 'Т', 'Ч', 'Л', 'С', 'В', 'Ж', 'Л', 'Г']
 const M_NOM = ['Січень', 'Лютий', 'Березень', 'Квітень', 'Травень', 'Червень', 'Липень', 'Серпень', 'Вересень', 'Жовтень', 'Листопад', 'Грудень']
 
 function YearCard() {
@@ -107,16 +106,19 @@ function YearCard() {
         <div><b>{y.activeDays}</b><span className="muted small">{plural(y.activeDays, ['активний день', 'активні дні', 'активних днів'])}</span></div>
       </div>
       <div className="year-heat">
-        {y.months.map(m => (
-          <div key={m.month} className={'yh' + (m.month > curM ? ' fut' : '')}>
-            <i style={{ background: m.checkIns ? `color-mix(in srgb, var(--fire) ${Math.round(18 + (m.checkIns / max) * 82)}%, var(--s2))` : undefined }} title={`${M_NOM[m.month]}: ${m.checkIns}`} />
-            <span>{M_SHORT[m.month]}</span>
-          </div>
-        ))}
+        {y.months.map(m => {
+          const k = m.checkIns / max
+          return (
+            <div key={m.month} className={'yh' + (m.month > curM ? ' fut' : '') + (k > 0.55 ? ' hot' : '')}
+              style={{ background: m.checkIns ? `color-mix(in srgb, var(--fire) ${Math.round(14 + k * 76)}%, var(--s2))` : undefined }}>
+              <span>{M_NOM[m.month]}</span><b>{m.checkIns || ''}</b>
+            </div>
+          )
+        })}
       </div>
       <div className="year-grid">
         <div><span className="muted small">Топ-справа</span>{y.topHabit ? <><b>{y.topHabit.n}</b><span className="small ell">{y.topHabit.habit.name}</span></> : NotYet}</div>
-        <div><span className="muted small">Найдовший стрік</span>{y.longestStreak ? <><b>{y.longestStreak.n}{y.longestStreak.unit === 'weeks' ? ' тиж.' : ''}</b><span className="small ell">{y.longestStreak.habit.name}</span></> : NotYet}</div>
+        <div><span className="muted small">Найдовший стрік</span>{y.longestStreak ? <><b>{y.longestStreak.n} {plural(y.longestStreak.n, y.longestStreak.unit === 'weeks' ? WEEKS : DAYS)}</b><span className="small ell">{y.longestStreak.habit.name}</span></> : NotYet}</div>
         <div><span className="muted small">Найкращий місяць</span>{y.bestMonth ? <><b>{M_NOM[y.bestMonth.month]}</b><span className="small">{pct(y.bestMonth.ratio)}%</span></> : NotYet}</div>
         <div><span className="muted small">Найтихіший місяць</span>{y.quietestMonth ? <><b>{M_NOM[y.quietestMonth.month]}</b><span className="small">{pct(y.quietestMonth.ratio)}%</span></> : NotYet}</div>
         <div><span className="muted small">Відміток на тиждень</span>{y.perWeek != null ? <b>{String(y.perWeek).replace('.', ',')}</b> : NotYet}</div>
@@ -152,7 +154,7 @@ function AllHabits({ onOpen }: { onOpen: (o: Overlay) => void }) {
                     <div className="ell">{h.name}</div>
                     <div className="dots">{dots.map((d, i) => <i key={i} className={'dot ' + d} />)}<span className="muted small ah-pct">{p != null ? `${p}%` : '—'}</span></div>
                   </div>
-                  <div className="ah-num"><b className="fire">{st.count}</b><span className="muted small">рек. {st.record}</span></div>
+                  <div className="ah-num"><b className="fire">{st.count}</b><span className="muted small">рекорд {st.record}</span></div>
                   <Icon name="chevr" size={18} color="var(--muted)" />
                 </button>
               )
@@ -189,7 +191,7 @@ function AbstainStatsView() {
             <div className="row-between"><b>{a.name}</b><span className={(st.isRecord ? 'fire b' : 'b') + ' nowrap'}>зараз {spanShort(st.currentMs, true)}</span></div>
             <div className="trio">
               <div><div className="muted small">Рекорд</div><b>{spanShort(st.recordMs, true)}</b></div>
-              <div><div className="muted small">Зривів за міс.</div><b>{st.relapsesThisMonth}</b></div>
+              <div><div className="muted small">Зривів за місяць</div><b>{st.relapsesThisMonth}</b></div>
               <div><div className="muted small">Середня серія</div><b>{st.avgSeriesMs != null ? spanShort(st.avgSeriesMs, true) : '—'}</b></div>
             </div>
             <div className="strip">{Array.from({ length: nDays }, (_, i) => <i key={i} className={relDays.has(i + 1) ? 'bad' : i + 1 <= d.getDate() && i + 1 >= startDay ? 'ok' : ''} />)}</div>

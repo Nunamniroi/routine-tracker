@@ -1,5 +1,5 @@
 import type { Abstain, DayRules, Habit, State } from './types'
-import { addDays, cmpKey, weekStart, plural, DAYS } from './date'
+import { addDays, cmpKey, weekStart, plural, DAYS, HOURS, MINS } from './date'
 
 // ───────────────────────── базові перевірки ─────────────────────────
 
@@ -214,10 +214,13 @@ export function firstDay(state: State): string | null {
 export const DEFAULT_RULES: DayRules = { morningMin: 1, eveningMin: 1, totalMin: 1, grace: true }
 export function rulesOf(state: State): DayRules { return { ...DEFAULT_RULES, ...state.settings.rules } }
 
-export interface DayNeed { morning: number; evening: number; total: number; mandatory: { name: string; routine: 'morning' | 'evening' }[] } // скільки ще бракує; mandatory — невиконані обовʼязкові
+export interface PrioNeed { routine: 'morning' | 'evening'; need: number; names: string[] } // скільки ще пріоритетних треба і з яких
+export interface RoutineGoal { req: number; done: number; prReq: number; prDone: number } // для підпису над рутиною
+export interface DayNeed { morning: number; evening: number; total: number; prio: PrioNeed[]; goal: Record<'morning' | 'evening', RoutineGoal> }
 
 // ───────────────────────── обовʼязкові справи ─────────────────────────
-// Повний день: у кожній рутині — усі обовʼязкові (заплановані на цей день) + мінімум «на вибір» з правил.
+// Правило рутини: «мінімум N справ»; мінімум набирається спершу з пріоритетних.
+// N=3 і 2 пріоритетні → обидві + 1 будь-яка; N=1 і 2 пріоритетні → одна з них.
 // Обовʼязковість зберігається з датою — зміна не перераховує минулі дні.
 
 export function isMandatory(state: State, h: Habit, key: string): boolean {
@@ -241,23 +244,25 @@ export function dayNeed(state: State, key: string): DayNeed {
   const r = rulesOf(state)
   const hs = state.habits.filter(h => cmpKey(key, h.createdAt) >= 0 && (!h.archived || isDone(state, h.id, key)))
   const part = (routine: 'morning' | 'evening', min: number) => {
-    let mandSched = 0, mandDone = 0, optSched = 0, optDone = 0
-    const missing: { name: string; routine: 'morning' | 'evening' }[] = []
+    let prSched = 0, prDone = 0, optSched = 0, optDone = 0
+    const names: string[] = []
     for (const h of hs) {
       if (h.routine !== routine) continue
       const done = isDone(state, h.id, key)
       const sched = isScheduled(h, key) && !h.archived && h.schedule.type !== 'perWeek'
-      if (sched && isMandatory(state, h, key)) { mandSched++; if (done) mandDone++; else missing.push({ name: h.name, routine }) }
+      if (sched && isMandatory(state, h, key)) { prSched++; if (done) prDone++; else names.push(h.name) }
       else { if (sched) optSched++; if (done) optDone++ }
     }
-    const optReq = Math.min(min, optSched)
-    return { req: mandSched + optReq, need: mandSched - mandDone + Math.max(0, optReq - optDone), done: mandDone + optDone, sched: mandSched + optSched, missing }
+    const req = Math.min(min, prSched + optSched)   // скільки справ треба в цій рутині
+    const prReq = Math.min(req, prSched)             // мінімум набирається спершу з пріоритетних
+    const prNeed = Math.max(0, prReq - prDone)
+    const done = prDone + optDone
+    const need = prNeed + Math.max(0, req - done - prNeed)
+    return { need, prio: { routine, need: prNeed, names }, goal: { req, done, prReq, prDone: Math.min(prDone, prReq) } }
   }
   const m = part('morning', r.morningMin)
   const e = part('evening', r.eveningMin)
-  const tReq = Math.max(m.req + e.req, Math.min(r.totalMin, m.sched + e.sched))
-  const t = Math.max(m.need + e.need, tReq - (m.done + e.done))
-  return { morning: m.need, evening: e.need, total: t, mandatory: [...m.missing, ...e.missing] }
+  return { morning: m.need, evening: e.need, total: m.need + e.need, prio: [m.prio, e.prio].filter(x => x.need > 0), goal: { morning: m.goal, evening: e.goal } }
 }
 
 export function dayStatus(state: State, key: string, today: string): DayStatus {
@@ -367,13 +372,13 @@ export function abstainStats(a: Abstain, now: number): AbstainStats {
   }
 }
 
-/** Коротко про тривалість: «12 днів» / «5 год» / «3 хв». compact → «12 дн.» */
-export function spanShort(ms: number, compact = false): string {
+/** Тривалість одним числом: «12 днів» / «5 годин» / «3 хвилини» */
+export function spanShort(ms: number, _compact = false): string {
   const m = Math.floor(Math.max(0, ms) / 60000)
   const d = Math.floor(m / 1440)
-  if (d >= 1) return compact ? `${d} дн.` : `${d} ${plural(d, DAYS)}`
-  if (m >= 60) return `${Math.floor(m / 60)} год`
-  return `${m} хв`
+  if (d >= 1) return `${d} ${plural(d, DAYS)}`
+  if (m >= 60) { const h = Math.floor(m / 60); return `${h} ${plural(h, HOURS)}` }
+  return `${m} ${plural(m, MINS)}`
 }
 
 export function fmtSpan(ms: number): { days: number; hours: number } {

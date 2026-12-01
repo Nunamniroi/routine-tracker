@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, closestCenter, useDroppable, useSensor, useSensors, type DragEndEvent, type DragOverEvent, type DragStartEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -22,6 +22,9 @@ export function streakLabel(n: number, unit: 'days' | 'weeks') {
   return unit === 'weeks' ? `${n} ${plural(n, ['тиждень', 'тижні', 'тижнів'])}` : `${n} ${plural(n, DAYS)}`
 }
 
+let openRowClose: (() => void) | null = null
+let swipedAt = 0
+
 export function HabitRow({ h, dateKey, onOpen }: { h: Habit; dateKey: string; onOpen: (o: Overlay) => void }) {
   const { state, today, setEntry } = useStore()
   const entry = state.days[dateKey]?.entries[h.id]
@@ -42,16 +45,57 @@ export function HabitRow({ h, dateKey, onOpen }: { h: Habit; dateKey: string; on
   if (grace) meta = 'пощада — зроби сьогодні'
   else {
     meta = streakLabel(st.count, st.unit)
-    if (h.schedule.type === 'perWeek') meta += ` · ціль ${h.schedule.n}/тиж`
-    if (best != null && h.kind === 'time') meta += ` · рек. ${fmtDuration(best)}`
+    if (h.schedule.type === 'perWeek') meta += ` · ${h.schedule.n} ${plural(h.schedule.n, ['раз', 'рази', 'разів'])} на тиждень`
+    if (best != null && h.kind === 'time') meta += ` · рекорд ${fmtDuration(best)}`
+  }
+
+  // свайп уліво — швидкі дії (календар, налаштування); тап по назві — сторінка справи
+  const SW = 128
+  const wrap = useRef<HTMLDivElement>(null)
+  const row = useRef<HTMLDivElement>(null)
+  const acts = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState(false)
+  const g = useRef({ x0: 0, y0: 0, base: 0, off: 0, mode: 'idle' as 'idle' | 'swipe' | 'scroll' })
+  const paint = (off: number, anim: boolean) => {
+    if (!row.current || !acts.current) return
+    row.current.style.transition = anim ? 'transform .22s cubic-bezier(.2,.8,.2,1)' : 'none'
+    row.current.style.transform = off ? `translateX(${off}px)` : ''
+    acts.current.style.opacity = String(Math.min(1, -off / 50))
+    acts.current.style.pointerEvents = off < -SW / 2 ? 'auto' : 'none'
+  }
+  const setO = (v: boolean) => { setOpen(v); paint(v ? -SW : 0, true); if (v) openRowClose?.(); openRowClose = v ? () => { setOpen(false); paint(0, true) } : null }
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: Event) => { if (!wrap.current?.contains(e.target as Node)) { setOpen(false); paint(0, true); openRowClose = null } }
+    document.addEventListener('touchstart', onDown, { passive: true }); document.addEventListener('mousedown', onDown)
+    return () => { document.removeEventListener('touchstart', onDown); document.removeEventListener('mousedown', onDown) }
+  }, [open])
+  const ts = (e: React.TouchEvent) => { const t = e.touches[0]; g.current = { x0: t.clientX, y0: t.clientY, base: open ? -SW : 0, off: open ? -SW : 0, mode: 'idle' } }
+  const tm = (e: React.TouchEvent) => {
+    const t = e.touches[0], st = g.current
+    const dx = t.clientX - st.x0, dy = t.clientY - st.y0
+    if (st.mode === 'idle') { if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.3) st.mode = 'swipe'; else if (Math.abs(dy) > 10) st.mode = 'scroll' }
+    if (st.mode !== 'swipe') return
+    st.off = Math.max(-SW - 24, Math.min(0, st.base + dx)); paint(st.off, false)
+  }
+  const te = () => { const st = g.current; if (st.mode === 'swipe') { swipedAt = Date.now(); setO(st.off < -SW / 2) } st.mode = 'idle' }
+  const tapBody = () => {
+    if (justDragged() || Date.now() - swipedAt < 350) return
+    if (open) { setO(false); return }
+    onOpen({ type: 'habitCal', habitId: h.id })
   }
 
   return (
-    <div className={'hrow' + (grace ? ' grace' : '') + (isPr ? ' mand' : '')}>
+    <div className="hrow-wrap" ref={wrap} onTouchStart={ts} onTouchMove={tm} onTouchEnd={te} onTouchCancel={te}>
+      <div className="hrow-acts" ref={acts} style={{ opacity: 0, pointerEvents: 'none' }}>
+        <button className="hrow-act" aria-label="Календар справи" onClick={() => { setO(false); onOpen({ type: 'habitCal', habitId: h.id }) }}><Icon name="cal" size={28} /></button>
+        <button className="hrow-act" aria-label="Налаштування справи" onClick={() => { setO(false); onOpen({ type: 'habit', habitId: h.id }) }}><Icon name="sliders" size={28} /></button>
+      </div>
+    <div ref={row} className={'hrow' + (grace ? ' grace' : '') + (isPr ? ' mand' : '')}>
       <button className={'check' + (done ? ' done' : grace ? ' grace' : '')} onClick={toggle} aria-label={done ? 'Зняти відмітку' : 'Відмітити'}>
         {done && <Icon name="check" size={16} color="var(--on-accent)" />}
       </button>
-      <button className="hrow-body" onClick={() => { if (!justDragged()) onOpen({ type: 'value', habitId: h.id, key: dateKey }) }}>
+      <button className="hrow-body" onClick={tapBody}>
         <div className="hrow-name">{h.name}</div>
         <div className={'hrow-meta' + (grace ? ' grace' : '')}>
           {grace ? <Icon name="heart" size={15} color="var(--grace)" /> : <Flame days={st.unit === 'weeks' ? st.count * 7 : st.count} min={18} max={32} active={done} />}
@@ -63,9 +107,10 @@ export function HabitRow({ h, dateKey, onOpen }: { h: Habit; dateKey: string; on
           onClick={() => h.kind === 'time' && entry?.value == null && h.timerMode !== 'manual' && dateKey === today
             ? onOpen({ type: 'timer', habitId: h.id, key: dateKey })
             : onOpen({ type: 'value', habitId: h.id, key: dateKey })}>
-          {entry?.value != null ? fmtValue(h, entry.value) : h.kind === 'time' ? '▶ хв' : `+ ${h.unit ?? ''}`}
+          {entry?.value != null ? fmtValue(h, entry.value) : h.kind === 'time' ? (h.timerMode !== 'manual' && dateKey === today ? '▶ Старт' : '+ час') : `+ ${h.unit ?? ''}`}
         </button>
       )}
+    </div>
     </div>
   )
 }
@@ -85,13 +130,18 @@ function Section({ routine, habits, onOpen, collapsed, onToggle, dragging }: { r
   const { setNodeRef, isOver } = useDroppable({ id: routine })
   const doneN = habits.filter(h => state.days[today]?.entries[h.id]?.done).length
   const isM = routine === 'morning'
+  const gl = dayNeed(state, today).goal[routine]
+  const goalOk = gl.req > 0 ? gl.done >= gl.req && gl.prDone >= gl.prReq : doneN === habits.length
+  const cnt = gl.req > 0 ? `${Math.min(gl.done, gl.req)} з ${gl.req}` : `${doneN} з ${habits.length}`
+  const prTxt = gl.prReq > 0 ? `пріоритетних ${gl.prDone} з ${gl.prReq}` : ''
   if (!habits.length && !dragging) return null
   if (collapsed && !dragging) {
     return (
       <button className="collapsed" onClick={onToggle}>
         <Icon name={isM ? 'sun' : 'moon'} size={20} color={isM ? 'var(--morning)' : 'var(--evening)'} />
         <span className="collapsed-title">{isM ? 'Ранок' : 'Вечір'}</span>
-        <span className={'badge ' + (doneN === habits.length ? 'done' : doneN ? 'part' : 'none')}>{doneN === habits.length ? '✓ ' : ''}{doneN} з {habits.length}</span>
+        <span className={'badge ' + (goalOk ? 'done' : doneN ? 'part' : 'none')}>{goalOk ? '✓ ' : ''}{cnt}</span>
+        {prTxt && <span className={'sec-prio' + (gl.prDone >= gl.prReq ? ' ok' : '')}>{prTxt}</span>}
         <span className="spacer" />
         <span className="muted small">розгорнути</span>
         <Icon name="chevd" size={18} color="var(--muted)" />
@@ -104,7 +154,10 @@ function Section({ routine, habits, onOpen, collapsed, onToggle, dragging }: { r
         <Icon name={isM ? 'sun' : 'moon'} size={20} color={isM ? 'var(--morning)' : 'var(--evening)'} />
         <span className="section-title">{isM ? 'Ранок' : 'Вечір'}</span>
         <span className="spacer" />
-        <span className="muted">{doneN} з {habits.length}</span>
+        <span className="sec-count">
+          <span className={goalOk ? 'ok-t' : 'muted'}>{cnt}</span>
+          {prTxt && <span className={'sec-prio' + (gl.prDone >= gl.prReq ? ' ok' : '')}>{prTxt}</span>}
+        </span>
         <Icon name="chevu" size={16} color="var(--muted)" />
       </button>
       <SortableContext id={routine} items={habits.map(h => h.id)} strategy={verticalListSortingStrategy}>
@@ -190,10 +243,12 @@ export function Today({ onOpen }: { onOpen: (o: Overlay) => void }) {
   const showEveningNudge = !paused && !g.todayFull && hour >= 18 && need.total > 0
   // банер є лише там, де до заповнення дня вже висіло попередження (вечір або «вчора неповний»)
   const bannerSlot = hour >= 18 || g.prevPartial
-  const needParts: string[] = need.mandatory.map(x => `«${x.name}»`)
-  const mM = need.mandatory.filter(x => x.routine === 'morning').length
-  const mE = need.mandatory.length - mM
-  const optM = need.morning - mM, optE = need.evening - mE
+  const q = (l: string[]) => l.map(n => `«${n}»`)
+  const needParts: string[] = need.prio.map(p => p.need >= p.names.length ? q(p.names).join(' + ')
+    : `${p.need === 1 ? 'одна' : p.need} з ${q(p.names).join(p.names.length === 2 ? ' чи ' : ', ')}`)
+  const pM = need.prio.find(x => x.routine === 'morning')?.need ?? 0
+  const pE = need.prio.find(x => x.routine === 'evening')?.need ?? 0
+  const optM = need.morning - pM, optE = need.evening - pE
   const and = needParts.length ? 'ще ' : ''
   if (optM) needParts.push(`${and}${optM} ${plural(optM, ['ранкова', 'ранкові', 'ранкових'])}`)
   if (optE) needParts.push(`${and}${optE} ${plural(optE, ['вечірня', 'вечірні', 'вечірніх'])}`)
@@ -227,8 +282,8 @@ export function Today({ onOpen }: { onOpen: (o: Overlay) => void }) {
             : <div className="muted small">Рекорд — {g.record} {plural(g.record, DAYS)}</div>}
         </div>
         <div className="parts">
-          <div className={'part' + (p.morningDone ? ' ok-m' : '')}><Icon name="sun" size={16} /> Ранок {p.morningDone}/{p.morningTotal}</div>
-          <div className={'part' + (p.eveningDone ? ' ok-e' : '')}><Icon name="moon" size={16} /> Вечір {p.eveningDone}/{p.eveningTotal}</div>
+          <div className={'part' + (p.morningDone ? ' ok-m' : '')}><Icon name="sun" size={16} /> Ранок {need.goal.morning.req ? `${Math.min(need.goal.morning.done, need.goal.morning.req)}/${need.goal.morning.req}` : `${p.morningDone}/${p.morningTotal}`}</div>
+          <div className={'part' + (p.eveningDone ? ' ok-e' : '')}><Icon name="moon" size={16} /> Вечір {need.goal.evening.req ? `${Math.min(need.goal.evening.done, need.goal.evening.req)}/${need.goal.evening.req}` : `${p.eveningDone}/${p.eveningTotal}`}</div>
         </div>
       </div>
 

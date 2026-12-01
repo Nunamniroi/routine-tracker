@@ -155,43 +155,60 @@ describe('R-17 Вогник', () => {
   })
 })
 
-describe('R-18 Обовʼязкові справи + «на вибір»', () => {
+describe('R-18 Рутина: «мінімум N справ», пріоритетні йдуть у мінімум першими', () => {
   const m1 = habit('m1', 'morning'), m2 = habit('m2', 'morning'), m3 = habit('m3', 'morning'), m4 = habit('m4', 'morning')
-  const e1 = habit('e1', 'evening'), e2 = habit('e2', 'evening'), e3 = habit('e3', 'evening')
-  const setup = () => {
-    const s = mk([m1, m2, m3, m4, e1, e2, e3])
-    s.settings.rules = { morningMin: 2, eveningMin: 1, totalMin: 1, grace: true } // приклад: ранок 1 обов. + 2, вечір 1 обов. + 1
-    setMandatory(s, 'm1', true, '2026-10-01'); setMandatory(s, 'e1', true, '2026-10-01')
-    return s
-  }
-  it('повний день: усі обовʼязкові + потрібна кількість на вибір у кожній рутині', () => {
-    const s = setup(); const Y = addDays(T, -1)
-    done(s, 'm1', 1); done(s, 'm2', 1); done(s, 'm3', 1); done(s, 'e1', 1); done(s, 'e2', 1)
+  const e1 = habit('e1', 'evening'), e2 = habit('e2', 'evening')
+  const rules = (s: State, m: number, e: number) => { s.settings.rules = { morningMin: m, eveningMin: e, totalMin: 1, grace: true } }
+  const Y = addDays(T, -1)
+  const mark = (s: State, ...ids: string[]) => ids.forEach(id => setMandatory(s, id, true, '2026-10-01'))
+  it('мінімум 3 і одна пріоритетна: вона + ще 2 будь-які', () => {
+    const s = mk([m1, m2, m3, m4, e1]); rules(s, 3, 1); mark(s, 'm1')
+    done(s, 'm2', 1); done(s, 'm3', 1); done(s, 'm4', 1); done(s, 'e1', 1)
+    expect(dayStatus(s, Y, T)).toBe('partial')                  // 3 справи, але без пріоритетної
+    done(s, 'm1', 2); done(s, 'm2', 2); done(s, 'e1', 2)
+    expect(dayStatus(s, addDays(T, -2), T)).toBe('partial')     // пріоритетна є, але справ 2 з 3
+    done(s, 'm1', 3); done(s, 'm2', 3); done(s, 'm3', 3); done(s, 'e1', 3)
+    expect(dayStatus(s, addDays(T, -3), T)).toBe('full')
+  })
+  it('мінімум 3 і дві пріоритетні: обидві + 1 будь-яка (пріоритетні першими)', () => {
+    const s = mk([m1, m2, m3, m4, e1]); rules(s, 3, 1); mark(s, 'm1', 'm2')
+    done(s, 'm1', 1); done(s, 'm3', 1); done(s, 'm4', 1); done(s, 'e1', 1)
+    expect(dayStatus(s, Y, T)).toBe('partial')                  // одна пріоритетна + 2 звичайні — мало
+    done(s, 'm1', 2); done(s, 'm2', 2); done(s, 'm3', 2); done(s, 'e1', 2)
+    expect(dayStatus(s, addDays(T, -2), T)).toBe('full')
+  })
+  it('мінімум 1 і дві пріоритетні: будь-яка одна з них; звичайна не замінює', () => {
+    const s = mk([m1, m2, m3, e1]); rules(s, 1, 1); mark(s, 'm1', 'm2')
+    done(s, 'm2', 1); done(s, 'e1', 1)
+    expect(dayStatus(s, Y, T)).toBe('full')
+    done(s, 'm3', 2); done(s, 'e1', 2)
+    expect(dayStatus(s, addDays(T, -2), T)).toBe('partial')
+  })
+  it('мінімум 2 і дві пріоритетні: саме вони', () => {
+    const s = mk([m1, m2, m3, e1]); rules(s, 2, 1); mark(s, 'm1', 'm2')
+    done(s, 'm1', 1); done(s, 'm3', 1); done(s, 'e1', 1)
+    expect(dayStatus(s, Y, T)).toBe('partial')
+    done(s, 'm1', 2); done(s, 'm2', 2); done(s, 'e1', 2)
+    expect(dayStatus(s, addDays(T, -2), T)).toBe('full')
+  })
+  it('мінімум 0 — рутина не вимагається, навіть з пріоритетними', () => {
+    const s = mk([m1, m2, e1]); rules(s, 0, 1); mark(s, 'm1')
+    done(s, 'e1', 1)
     expect(dayStatus(s, Y, T)).toBe('full')
   })
-  it('без обовʼязкової — неповний, навіть якщо справ більше', () => {
-    const s = setup(); const Y = addDays(T, -1)
-    done(s, 'm2', 1); done(s, 'm3', 1); done(s, 'm4', 1); done(s, 'e1', 1); done(s, 'e2', 1); done(s, 'e3', 1)
-    expect(dayStatus(s, Y, T)).toBe('partial')
+  it('скільки бракує і підпис рутини', () => {
+    const s = mk([m1, m2, m3, m4, e1, e2]); rules(s, 3, 1); mark(s, 'm1', 'm2', 'e1', 'e2')
+    expect(dayNeed(s, T)).toMatchObject({ morning: 3, evening: 1, total: 4 })
+    expect(dayNeed(s, T).prio).toEqual([{ routine: 'morning', need: 2, names: ['m1', 'm2'] }, { routine: 'evening', need: 1, names: ['e1', 'e2'] }])
+    done(s, 'm2', 0); done(s, 'm4', 0)
+    expect(dayNeed(s, T).goal.morning).toEqual({ req: 3, done: 2, prReq: 2, prDone: 1 })
+    expect(dayNeed(s, T)).toMatchObject({ morning: 1, evening: 1 })
   })
-  it('обовʼязкова є, але бракує «на вибір» — неповний', () => {
-    const s = setup(); const Y = addDays(T, -1)
-    done(s, 'm1', 1); done(s, 'm2', 1); done(s, 'e1', 1); done(s, 'e2', 1) // вранці лише 1 на вибір із 2
-    expect(dayStatus(s, Y, T)).toBe('partial')
-  })
-  it('скільки бракує: називає обовʼязкові й рахує «на вибір» окремо', () => {
-    const s = setup()
-    expect(dayNeed(s, T)).toMatchObject({ morning: 3, evening: 2, total: 5 })
-    expect(dayNeed(s, T).mandatory.map(x => x.name)).toEqual(['m1', 'e1'])
-    done(s, 'm1', 0); done(s, 'm2', 0)
-    expect(dayNeed(s, T)).toMatchObject({ morning: 1, evening: 2, total: 3 })
-    expect(dayNeed(s, T).mandatory.map(x => x.name)).toEqual(['e1'])
-  })
-  it('без обовʼязкових — правила як раніше', () => {
+  it('без пріоритетних — як раніше', () => {
     const s = mk([m1, m2, e1]); done(s, 'm1', 1); done(s, 'e1', 1)
-    expect(dayStatus(s, addDays(T, -1), T)).toBe('full')
+    expect(dayStatus(s, Y, T)).toBe('full')
   })
-  it('обовʼязковість з дати не перераховує минулі дні', () => {
+  it('пріоритет з дати не перераховує минулі дні', () => {
     const s = mk([m1, m2, e1]); done(s, 'm1', 3, 2, 1); done(s, 'e1', 3, 2, 1)
     setMandatory(s, 'm2', true, T)
     expect(isMandatory(s, m2, addDays(T, -1))).toBe(false)
@@ -200,8 +217,8 @@ describe('R-18 Обовʼязкові справи + «на вибір»', () =>
     setMandatory(s, 'm2', false, T)
     expect(isMandatory(s, m2, T)).toBe(false)
   })
-  it('обовʼязкова не в розкладі цього дня не вимагається; «N на тиждень» не буває обовʼязковою', () => {
-    const wk = habit('wk', 'morning', { schedule: { type: 'weekdays', days: [0] } }) // лише пн, сьогодні вт
+  it('пріоритетна не в розкладі не вимагається; «N на тиждень» не буває пріоритетною', () => {
+    const wk = habit('wk', 'morning', { schedule: { type: 'weekdays', days: [0] } })
     const pw = habit('pw', 'evening', { schedule: { type: 'perWeek', n: 3 } })
     const s = mk([wk, m1, e1, pw]); setMandatory(s, 'wk', true, '2026-10-01'); setMandatory(s, 'pw', true, '2026-10-01')
     done(s, 'm1', 0); done(s, 'e1', 0)

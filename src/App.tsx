@@ -135,7 +135,7 @@ function Shell() {
           case 'abstain': return <div key={i} style={style}><AbstainDetail id={o.id} onClose={close} onOpen={open} /></div>
           case 'habitCal': return <div key={i} style={style}><HabitCal habitId={o.habitId} onClose={close} onOpen={open} /></div>
           case 'day': return <div key={i} style={style}><DayEdit dateKey={o.key} onClose={close} /></div>
-          case 'timer': return <div key={i} style={style}><Timer habitId={o.habitId} dateKey={o.key} onClose={() => setStack(s => s.filter(x => x !== o && x.type !== 'value'))} /></div>
+          case 'timer': return <div key={i} style={style}><Timer habitId={o.habitId} dateKey={o.key} onClose={() => setStack(s => s.filter(x => x !== o && x.type !== 'value'))} onManual={() => setStack(s => s.map(x => (x === o ? { type: 'value', habitId: o.habitId, key: o.key } : x)))} /></div>
           default: return null
         }
       })}

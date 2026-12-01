@@ -15,7 +15,7 @@ export function Badge({ n, unit, tier, locked, size = 64 }: { n: number; unit: '
   return (
     <div className={`badge-medal ${locked ? 'locked' : tier}`} style={{ width: size, height: size }}>
       <span className="medal-num" style={{ fontSize: size * (n >= 1000 ? 0.22 : n >= 100 ? 0.28 : 0.38) }}>{n}</span>
-      <span className="medal-unit" style={{ fontSize: Math.max(9, size * 0.15) }}>{unit === 'weeks' ? 'тиж' : 'дн'}</span>
+      <span className="medal-unit" style={{ fontSize: Math.max(9, size * (unit === 'weeks' ? 0.13 : 0.15)) }}>{unitWord(n, unit)}</span>
     </div>
   )
 }

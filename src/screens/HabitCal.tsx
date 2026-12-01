@@ -35,7 +35,7 @@ export function HabitCal({ habitId, onClose, onOpen }: { habitId: string; onClos
 
   return (
     <Screen title={h.name} onBack={onClose}
-      right={<button className="icon-btn" onClick={() => onOpen({ type: 'habit', habitId: h.id })} aria-label="Налаштування справи"><Icon name="edit" size={20} color="var(--muted)" /></button>}>
+      right={<button className="icon-btn" onClick={() => onOpen({ type: 'habit', habitId: h.id })} aria-label="Налаштування справи"><Icon name="sliders" size={26} /></button>}>
       <div className="card hc-top">
         <div className="hc-stat">
           <div className="hc-num fire"><Flame days={unitW ? st.count * 7 : st.count} min={22} max={30} />{st.count}</div>
@@ -47,7 +47,7 @@ export function HabitCal({ habitId, onClose, onOpen }: { habitId: string; onClos
           {h.schedule.type === 'perWeek'
             ? `${h.schedule.n} ${plural(h.schedule.n, ['раз', 'рази', 'разів'])} на тиждень · з ${new Date(h.createdAt + 'T12:00:00').toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' })}`
             : `${all.done} з ${Math.round(all.expected)} ${plural(Math.round(all.expected), ['дня', 'днів', 'днів'])} · з ${new Date(h.createdAt + 'T12:00:00').toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' })}`}
-          {isPr && <> · обовʼязкова</>}
+          {isPr && <> · пріоритетна</>}
         </div>
       </div>
 

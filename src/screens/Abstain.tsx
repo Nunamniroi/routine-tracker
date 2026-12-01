@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useStore, uid } from '../lib/store'
 import { abstainStats, fmtSpan, spanShort } from '../lib/streaks'
-import { DAYS, plural, humanDate, dayKey, monthTitle, WD_SHORT } from '../lib/date'
+import { DAYS, HOURS, MINS, plural, humanDate, dayKey, monthTitle, WD_SHORT } from '../lib/date'
 import { QUOTES } from '../lib/quotes'
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
@@ -21,9 +21,9 @@ const DAY_MS = 86400000
 function leftText(ms: number) {
   const m = Math.max(0, Math.ceil(ms / 60000))
   const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60
-  if (d) return h ? `${d} дн ${h} год` : `${d} дн`
-  if (h) return mm ? `${h} год ${mm} хв` : `${h} год`
-  return `${mm} хв`
+  if (d) return h ? `${d} ${plural(d, DAYS)} ${h} ${plural(h, HOURS)}` : `${d} ${plural(d, DAYS)}`
+  if (h) return mm ? `${h} ${plural(h, HOURS)} ${mm} ${plural(mm, MINS)}` : `${h} ${plural(h, HOURS)}`
+  return `${mm} ${plural(mm, MINS)}`
 }
 
 /** Смужка до наступного досягнення: наступна віха після рекорду, прогрес — поточна серія. */
@@ -217,7 +217,7 @@ export function AbstainDetail({ id, onClose, onOpen }: { id: string; onClose: ()
         <div><div className="muted small">Рекорд</div><b>{spanShort(st.recordMs, true)}</b></div>
         <div><div className="muted small">Зривів усього</div><b>{a.relapses.length}</b></div>
         <div><div className="muted small">За місяць</div><b>{st.relapsesThisMonth}</b></div>
-        <div><div className="muted small">Сер. серія</div><b>{st.avgSeriesMs != null ? spanShort(st.avgSeriesMs, true) : '—'}</b></div>
+        <div><div className="muted small">Середня серія</div><b>{st.avgSeriesMs != null ? spanShort(st.avgSeriesMs, true) : '—'}</b></div>
       </div>
       <div className="card">
         <div className="cal-head">
@@ -319,7 +319,7 @@ export function RelapseSheet({ id, past, presetAt, onClose, onToast }: { id: str
     <Sheet open onClose={onClose} title={`Зірвався: ${a.name}?`}>
       <p className="muted">{insideOld
         ? <>Зрив додасться в історію раніше за останній — поточна серія не зміниться, а минулі серії перерахуються.</>
-        : <>Серія {cur.days ? `${cur.days} ${cur.unit} ${cur.hours} год` : spanShort(st.currentMs)} обнулиться{when === 'other' && valid && ts < Date.now() - 60000 ? ` (з ${startText(ts)})` : ''}.<br />Досягнення цієї звички почнуться заново.</>}</p>
+        : <>Серія {cur.days ? `${cur.days} ${cur.unit} ${cur.hours} ${plural(cur.hours, HOURS)}` : spanShort(st.currentMs)} обнулиться{when === 'other' && valid && ts < Date.now() - 60000 ? ` (з ${startText(ts)})` : ''}.<br />Досягнення цієї звички почнуться заново.</>}</p>
       <Label>Коли</Label>
       <Segmented value={when} onChange={setWhen} options={[['now', 'Зараз'], ['other', 'Інший час']]} />
       {when === 'other' && <>
@@ -332,7 +332,7 @@ export function RelapseSheet({ id, past, presetAt, onClose, onToast }: { id: str
       <input className="input" placeholder="Нотатка…" value={note} onChange={e => setNote(e.target.value)} />
       <button className="btn danger-fill" disabled={!valid} onClick={confirm}>Так, зірвався</button>
       <button className="btn ghost" onClick={onClose}>Скасувати</button>
-      <div className="muted small center">Помилився? Відміна доступна 10 хв</div>
+      <div className="muted small center">Помилився? Помилку можна скасувати протягом 10 хвилин</div>
     </Sheet>
   )
 }
@@ -347,7 +347,7 @@ export function AbstainEdit({ id, onClose }: { id: string | null; onClose: () =>
   return (
     <Sheet open onClose={onClose} title={ex ? 'Редагувати' : 'Нова звичка «не роблю»'}>
       <Label>Назва</Label>
-      <input className="input" placeholder="Напр. Солодке" value={name} onChange={e => setName(e.target.value)} autoFocus={!ex} />
+      <input className="input" placeholder="Наприклад, солодке" value={name} onChange={e => setName(e.target.value)} autoFocus={!ex} />
       <Label>Не роблю з (можна вказати дату в минулому)</Label>
       <input className="input" type="datetime-local" value={start} onChange={e => setStart(e.target.value)} />
       <button className="btn primary" disabled={!valid} onClick={() => {

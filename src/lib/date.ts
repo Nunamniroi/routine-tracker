@@ -70,6 +70,9 @@ export function plural(n: number, forms: [string, string, string]): string {
 }
 
 export const DAYS: [string, string, string] = ['день', 'дні', 'днів']
+export const HOURS: [string, string, string] = ['година', 'години', 'годин']
+export const MINS: [string, string, string] = ['хвилина', 'хвилини', 'хвилин']
+export const WEEKS: [string, string, string] = ['тиждень', 'тижні', 'тижнів']
 
 export function fmtDuration(sec: number): string {
   sec = Math.max(0, Math.round(sec))

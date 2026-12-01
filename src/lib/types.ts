@@ -59,7 +59,7 @@ export interface Pause {
 export interface DayRules {
   morningMin: number // мінімум ранкових справ
   eveningMin: number // мінімум вечірніх справ
-  totalMin: number // мінімум справ за день загалом
+  totalMin: number // застаріле: більше не діє
   grace: boolean // 1 неповний день не ламає стрік
 }
 
