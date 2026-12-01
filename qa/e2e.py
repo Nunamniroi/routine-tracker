@@ -506,9 +506,9 @@ async def main():
             await hswipe(pg, w, wait=pg.wait_for_timeout)
             acts = w.locator('.hrow-act')
             vis = await acts.evaluate_all('es => es.map(e => [getComputedStyle(e.parentElement).opacity, e.innerText.trim(), e.getAttribute("aria-label"), e.getBoundingClientRect().width])')
-            ok2 = len(vis) == 2 and all(v[0] == '1' and v[1] == '' and v[2] and v[3] >= 48 for v in vis)
+            ok2 = len(vis) == 1 and vis[0][2] == 'Налаштування справи' and all(v[0] == '1' and v[1] == '' and v[3] >= 48 for v in vis)
             await acts.nth(0).click(); await pg.wait_for_timeout(500)
-            ok3 = await pg.locator('.topbar-title').inner_text() == 'Масаж Живота'
+            ok3 = await pg.locator('.hf-name').input_value() == 'Масаж Живота'
             await pg.go_back(); await pg.wait_for_timeout(400)
             ok4 = await w.locator('.hrow').evaluate('e => getComputedStyle(e).transform') in ('none', 'matrix(1, 0, 0, 1, 0, 0)')
             # відкритий рядок закривається, коли свайпнеш інший; короткий рух — не свайп
@@ -520,7 +520,7 @@ async def main():
             ok5 = t1 in ('none', 'matrix(1, 0, 0, 1, 0, 0)') and t2 not in ('none', 'matrix(1, 0, 0, 1, 0, 0)')
             await hswipe(pg, w2, dx=200, wait=pg.wait_for_timeout)  # свайп назад закриває
             ok6 = await w2.locator('.hrow').evaluate('e => getComputedStyle(e).transform') in ('none', 'matrix(1, 0, 0, 1, 0, 0)') and await pg.locator('.screen-overlay').count() == 0
-            rec('E-26', 'Тап по назві — сторінка справи; свайп уліво — 2 великі значки без підписів; відкритий лише один рядок; свайп назад закриває',
+            rec('E-26', 'Тап по назві — сторінка справи з календарем; свайп уліво — лише налаштування (великий значок без підпису); відкритий лише один рядок; свайп назад закриває',
                 all([ok1, ok2, ok3, ok4, ok5, ok6]), [ok1, vis, ok3, ok4, t1, t2, ok6])
             await ctx.close()
         await case('E-26', 'Свайп по справі', e26)

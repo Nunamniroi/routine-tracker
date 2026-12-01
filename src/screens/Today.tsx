@@ -49,8 +49,8 @@ export function HabitRow({ h, dateKey, onOpen }: { h: Habit; dateKey: string; on
     if (best != null && h.kind === 'time') meta += ` · рекорд ${fmtDuration(best)}`
   }
 
-  // свайп уліво — швидкі дії (календар, налаштування); тап по назві — сторінка справи
-  const SW = 128
+  // свайп уліво — налаштування справи; тап по назві — сторінка справи з календарем
+  const SW = 70
   const wrap = useRef<HTMLDivElement>(null)
   const row = useRef<HTMLDivElement>(null)
   const acts = useRef<HTMLDivElement>(null)
@@ -88,7 +88,6 @@ export function HabitRow({ h, dateKey, onOpen }: { h: Habit; dateKey: string; on
   return (
     <div className="hrow-wrap" ref={wrap} onTouchStart={ts} onTouchMove={tm} onTouchEnd={te} onTouchCancel={te}>
       <div className="hrow-acts" ref={acts} style={{ opacity: 0, pointerEvents: 'none' }}>
-        <button className="hrow-act" aria-label="Календар справи" onClick={() => { setO(false); onOpen({ type: 'habitCal', habitId: h.id }) }}><Icon name="cal" size={28} /></button>
         <button className="hrow-act" aria-label="Налаштування справи" onClick={() => { setO(false); onOpen({ type: 'habit', habitId: h.id }) }}><Icon name="sliders" size={28} /></button>
       </div>
     <div ref={row} className={'hrow' + (grace ? ' grace' : '') + (isPr ? ' mand' : '')}>
