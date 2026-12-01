@@ -846,6 +846,25 @@ async def main():
             rec('E-37', 'Власне вікно замість alert з підказкою; порожні досягнення з наступним кроком; одноразовий натяк на свайп; «прибрати анімацію»', all(res.values()), [res, tr, tr2, tr3, dur])
         await case('E-37', 'Повідомлення, натяк, анімації', e37)
 
+        # E-38 Пошкоджена резервна копія з правильною версією не підмінює дані (QA №1)
+        async def e38():
+            res = {}
+            for label, content in [('days — рядок, abstains — null', {'version': 1, 'habits': [], 'days': 'oops', 'abstains': None}),
+                                   ('days: null', {'version': 1, 'habits': [], 'days': None}),
+                                   ('справа без полів', {'version': 1, 'habits': [{'id': 'x'}], 'days': {}})]:
+                ctx, pg = await new(b, 'today')
+                await pg.locator('.page-head .icon-btn').first.click(); await pg.wait_for_timeout(400)
+                await pg.evaluate('window.__noAuto = true')
+                await pg.locator('input[type=file]').last.set_input_files(files=[{'name': 'routine-backup-x.json', 'mimeType': 'application/json', 'buffer': json.dumps(content).encode()}])
+                await pg.wait_for_timeout(500)
+                msg = await pg.locator('.confirm').filter(has_text='Не вдалося прочитати файл').count() == 1
+                await pg.reload(); await pg.wait_for_timeout(900)
+                st = await state(pg)
+                res[label] = msg and len(st['habits']) == 11 and isinstance(st['days'], dict) and await pg.locator('.hrow').count() > 0
+                await ctx.close()
+            rec('E-38', 'Пошкоджена копія: повідомлення «Не вдалося прочитати файл», дані й екран цілі після перезапуску', all(res.values()), res)
+        await case('E-38', 'Пошкоджена копія', e38)
+
         await b.close()
 
 asyncio.run(main())

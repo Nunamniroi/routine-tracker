@@ -55,10 +55,45 @@ function clone<T>(x: T): T {
   return typeof structuredClone === 'function' ? structuredClone(x) : JSON.parse(JSON.stringify(x))
 }
 
-/** Розбір файлу резервної копії. Кидає помилку, якщо файл не наш. */
+// Перевірка форми резервної копії: дані підмінюються повністю, тож зламане поле
+// (days: null, справа без routine…) інакше дає білий екран, який переживає перезапуск.
+// Обовʼязкові поля — ті, що є в кожній копії з першої версії; нові поля можуть бути відсутні.
+const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
+const isNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
+const isStr = (x: unknown): x is string => typeof x === 'string'
+const isKey = (x: unknown) => isStr(x) && /^\d{4}-\d{2}-\d{2}$/.test(x)
+const optNum = (x: unknown) => x === undefined || x === null || isNum(x) // null — так JSON записує Infinity/NaN
+const optOf = (x: unknown, ok: (v: unknown) => boolean) => x === undefined || ok(x)
+const isHabit = (h: unknown) => isObj(h) && isStr(h.id) && isStr(h.name)
+  && (h.routine === 'morning' || h.routine === 'evening') && (h.kind === 'check' || h.kind === 'time' || h.kind === 'number')
+  && isKey(h.createdAt) && isNum(h.order) && optNum(h.goal) && optOf(h.unit, isStr)
+  && isObj(h.schedule) && (h.schedule.type === 'daily'
+    || (h.schedule.type === 'weekdays' && Array.isArray(h.schedule.days) && h.schedule.days.every(isNum))
+    || (h.schedule.type === 'perWeek' && isNum(h.schedule.n)))
+const isDay = (d: unknown) => isObj(d) && isObj(d.entries) && optNum(d.mood) && optOf(d.note, isStr)
+  && Object.values(d.entries).every(e => isObj(e) && typeof e.done === 'boolean' && optNum(e.value))
+const isAbstain = (a: unknown) => isObj(a) && isStr(a.id) && isStr(a.name) && isNum(a.startAt) && isNum(a.order)
+  && Array.isArray(a.relapses) && a.relapses.every(r => isObj(r) && isNum(r.at) && isNum(r.loggedAt))
+const isPause = (p: unknown) => isObj(p) && isStr(p.id) && isKey(p.from) && isKey(p.to) && isStr(p.reason)
+const isRemind = (r: unknown) => isObj(r) && typeof r.on === 'boolean' && isStr(r.time)
+const isNumMap = (m: unknown) => isObj(m) && Object.values(m).every(isNum)
+export function isValidBackup(d: unknown): boolean {
+  if (!isObj(d) || d.version !== 1 || !Array.isArray(d.habits) || !d.habits.every(isHabit)) return false
+  if (!optOf(d.days, x => isObj(x) && Object.entries(x).every(([k, v]) => isKey(k) && isDay(v)))) return false
+  if (!optOf(d.abstains, x => Array.isArray(x) && x.every(isAbstain))) return false
+  if (!optOf(d.pauses, x => Array.isArray(x) && x.every(isPause))) return false
+  if (!optOf(d.achievements, isNumMap) || !optOf(d.achFrom, isNumMap)) return false
+  if (!optOf(d.mandatoryLog, x => Array.isArray(x) && x.every(m => isObj(m) && isKey(m.from) && isStr(m.habitId) && typeof m.on === 'boolean'))) return false
+  return optOf(d.settings, s => isObj(s)
+    && optOf(s.dayStartHour, h => isNum(h) && Number.isInteger(h) && h >= 0 && h <= 23)
+    && optOf(s.remindMorning, isRemind) && optOf(s.remindEvening, isRemind)
+    && optOf(s.rules, r => isObj(r) && optOf(r.morningMin, isNum) && optOf(r.eveningMin, isNum)))
+}
+
+/** Розбір файлу резервної копії. Кидає помилку, якщо файл не наш або пошкоджений — поточні дані не чіпаються. */
 export async function parseBackup(f: File): Promise<State> {
   const data = JSON.parse(await f.text()) as State
-  if (!data || data.version !== 1 || !Array.isArray(data.habits)) throw new Error('bad backup')
+  if (!isValidBackup(data)) throw new Error('bad backup')
   const base = emptyState()
   return { ...base, ...data, settings: { ...base.settings, ...data.settings }, onboarded: true }
 }
