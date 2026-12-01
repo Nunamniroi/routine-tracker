@@ -14,6 +14,7 @@ async def main():
         pg = await ctx.new_page(); errs=[]
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+        await pg.add_init_script("new MutationObserver(() => { const b = document.querySelector('.confirm-btns button:last-child'); if (b) b.click() }).observe(document, { subtree: true, childList: true })")
         await pg.goto('http://localhost:4173/'); await pg.add_script_tag(content=SEED)
         await pg.evaluate("writeState(seedState('today'))"); await pg.reload(); await pg.wait_for_timeout(800)
         today = await pg.evaluate("(() => { const d=new Date(); d.setHours(d.getHours()-4); return d.toISOString().slice(0,10) })()")

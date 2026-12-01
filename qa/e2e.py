@@ -19,6 +19,7 @@ async def new(b, kind='today', clock=None, theme=None, extra=''):
     pg.on('pageerror', lambda e: ERRS.append(str(e)))
     pg.on('console', lambda m: m.type == 'error' and 'vibrate' not in m.text and ERRS.append(m.text[:200]))
     pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+    await pg.add_init_script("new MutationObserver(() => { const b = document.querySelector('.confirm-btns button:last-child'); if (b) b.click() }).observe(document, { subtree: true, childList: true })")
     if clock: await pg.clock.install(time=clock)
     await pg.goto(URL); await pg.add_script_tag(content=SEED)
     js = f"(() => {{ const s = seedState('{kind}'); {extra}; {('s.settings.theme=' + json.dumps(theme)) if theme else ''}; return writeState(s) }})()"
@@ -221,9 +222,12 @@ async def main():
             await pg.locator('.mood-dot').nth(4).click(); await pg.get_by_text('+ нотатка').click()
             await pg.locator('.mood textarea').fill('Тест нотатки'); await pg.wait_for_timeout(400)
             col = await pg.locator('.mood-dot.on').evaluate('e => getComputedStyle(e).backgroundColor')
+            tab_hidden = await pg.locator('.tabbar').is_hidden()
+            await pg.get_by_text('Готово').click(); await pg.wait_for_timeout(300)
             await pg.locator('.tab').nth(3).click(); await pg.locator('.seg button').nth(2).click(); await pg.wait_for_timeout(400)
             shown = await pg.get_by_text('Тест нотатки').count() == 1
             rec('E-14', 'Оцінка 5 зелена; нотатка видна в Статистика → Самопочуття', shown and col.replace(' ', '') in ('rgb(61,220,132)',), col)
+            rec('E-14b', 'Поки відкрита клавіатура, нижнє меню сховане (не лізе над клавіатурою)', tab_hidden)
             await ctx.close()
         await case('E-14', 'Самопочуття', e14)
 
@@ -266,6 +270,24 @@ async def main():
             rec('E-17', 'Працює без інтернету (service worker)', ok, await pg.locator('.hrow').count())
             await ctx.close()
         await case('E-17', 'Офлайн', e17)
+
+        # E-18 Список не стрибає, коли день стає повним
+        async def e18():
+            res = []
+            for t in ['15:00', '19:30']:
+                ctx, pg = await new(b, 'today', clock=datetime.datetime.fromisoformat(f'2026-12-01T{t}:00+02:00'))
+                await expand(pg)
+                await pg.locator('.hrow').filter(has_text='Масаж Живота').locator('.check').click(); await pg.clock.run_for(400)
+                row = pg.locator('.hrow').filter(has_text='Медитація вечірня')
+                await row.scroll_into_view_if_needed()
+                y0 = (await row.bounding_box())['y'] + await pg.evaluate('scrollY')
+                await pg.locator('.hrow').filter(has_text='Медитація вечірня').locator('.check').click(); await pg.clock.run_for(600)
+                await dismiss(pg)
+                y1 = (await row.bounding_box())['y'] + await pg.evaluate('scrollY')
+                full = await pg.get_by_text('День зараховано').count() >= 1
+                res.append((t, round(y1 - y0), full)); await ctx.close()
+            rec('E-18', 'Коли день стає повним, список під пальцем не зсувається (день і вечір)', all(abs(d) <= 1 and f for _, d, f in res), res)
+        await case('E-18', 'Без стрибків', e18)
 
         await b.close()
 

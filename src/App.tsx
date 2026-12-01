@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { StoreProvider, parseBackup, presetHabits, useStore } from './lib/store'
 import { Icon, Toast } from './ui/kit'
 import { applyTheme } from './ui/theme'
+import { ConfirmHost } from './ui/confirm'
 import { Today } from './screens/Today'
 import { ValueSheet } from './screens/ValueSheet'
 import { Timer } from './screens/Timer'
@@ -107,6 +108,7 @@ function Shell() {
   return (
     <div className="app">
       <div className="doodle" aria-hidden="true" />
+      <ConfirmHost />
       <main className="main">
         {tab === 'today' && <Today onOpen={open} />}
         {tab === 'abstain' && <AbstainScreen onOpen={open} />}

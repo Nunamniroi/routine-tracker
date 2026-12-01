@@ -187,6 +187,8 @@ export function Today({ onOpen }: { onOpen: (o: Overlay) => void }) {
 
   const need = dayNeed(state, today)
   const showEveningNudge = !paused && !g.todayFull && hour >= 18 && need.total > 0
+  // банер є лише там, де до заповнення дня вже висіло попередження (вечір або «вчора неповний»)
+  const bannerSlot = hour >= 18 || g.prevPartial
   const needParts: string[] = []
   if (need.morning) needParts.push(`${need.morning} ${plural(need.morning, ['ранкова', 'ранкові', 'ранкових'])}`)
   if (need.evening) needParts.push(`${need.evening} ${plural(need.evening, ['вечірня', 'вечірні', 'вечірніх'])}`)
@@ -215,7 +217,9 @@ export function Today({ onOpen }: { onOpen: (o: Overlay) => void }) {
             <span className="big-num fire">{g.count}</span>
             <span className="muted">{plural(g.count, DAYS)}</span>
           </div>
-          <div className="muted small">Рекорд — {g.record} {plural(g.record, DAYS)}</div>
+          {!paused && g.todayFull && !bannerSlot
+            ? <div className="small ok-t b"><Icon name="check" size={13} /> День зараховано · рекорд {g.record}</div>
+            : <div className="muted small">Рекорд — {g.record} {plural(g.record, DAYS)}</div>}
         </div>
         <div className="parts">
           <div className={'part' + (p.morningDone ? ' ok-m' : '')}><Icon name="sun" size={16} /> Ранок {p.morningDone}/{p.morningTotal}</div>
@@ -233,7 +237,8 @@ export function Today({ onOpen }: { onOpen: (o: Overlay) => void }) {
           <div className="small">До повного дня ще: {needParts.join(' + ')}</div>
         </div></div>
       )}
-      {!paused && g.todayFull && <div className="banner ok"><Icon name="check" size={18} /> <div><b>День зараховано</b><div className="small">Стрік +1</div></div></div>}
+      {/* «День зараховано» займає місце попереджувального банера, щоб список не стрибав під пальцем */}
+      {!paused && g.todayFull && bannerSlot && <div className="banner ok"><Icon name="check" size={20} /> <div><b>День зараховано</b><div className="small">Стрік +1</div></div></div>}
 
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={() => { setDrag(null); markDragEnd() }}>
         {order.map(r => {

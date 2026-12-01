@@ -4,6 +4,7 @@ import { activeHabits, rulesOf } from '../lib/streaks'
 import { addDays, cmpKey, humanDate, diffDays, plural, DAYS } from '../lib/date'
 import type { Habit, HabitKind, Routine, State, TimerMode } from '../lib/types'
 import { Chips, Icon, Label, Screen, Segmented, Sheet, Stepper, Switch, parseDuration } from '../ui/kit'
+import { ask } from '../ui/confirm'
 import { fmtDuration } from '../lib/date'
 import type { Overlay } from '../App'
 import { THEME_NAMES, themeBounds } from '../ui/theme'
@@ -51,7 +52,7 @@ export function SettingsScreen({ onClose, onOpen }: { onClose: () => void; onOpe
   const restore = async (f: File) => {
     try {
       const data = await parseBackup(f)
-      if (confirm('Замінити всі поточні дані даними з копії?')) replaceState(data)
+      if (await ask('Замінити всі поточні дані даними з копії?')) replaceState(data)
     } catch { alert('Не вдалося прочитати файл копії') }
   }
 
@@ -142,7 +143,7 @@ export function SettingsScreen({ onClose, onOpen }: { onClose: () => void; onOpe
         <button className="list-row" onClick={() => download(`routine-${today}.csv`, toCSV(state), 'text/csv;charset=utf-8')}><Icon name="dl" size={18} color="var(--muted)" /><div className="list-main"><div>Експорт у CSV</div><div className="muted small">для Excel / Google Sheets</div></div></button>
         <button className="list-row" onClick={() => download(`routine-backup-${today}.json`, JSON.stringify(state), 'application/json')}><Icon name="up" size={18} color="var(--muted)" /><div className="list-main"><div>Зберегти резервну копію</div><div className="muted small">файл .json — зберігай у хмарі</div></div></button>
         <button className="list-row" onClick={() => file.current?.click()}><Icon name="undo" size={18} color="var(--muted)" /><div className="list-main"><div>Відновити з копії</div><div className="muted small">замінить поточні дані</div></div></button>
-        <button className="list-row" onClick={() => { if (confirm('Скинути ВСІ досягнення? Відлік почнеться з нуля. Відмітки, стріки й історія зривів не зміняться.')) update(s => resetAchievements(s, 'all')) }}><Icon name="trophy" size={18} color="var(--reset)" /><div className="list-main"><div style={{ color: 'var(--reset)' }}>Скинути всі досягнення</div><div className="muted small">історія відміток лишається</div></div></button>
+        <button className="list-row" onClick={async () => { if (await ask('Скинути ВСІ досягнення? Відлік почнеться з нуля. Відмітки, стріки й історія зривів не зміняться.')) update(s => resetAchievements(s, 'all')) }}><Icon name="trophy" size={18} color="var(--reset)" /><div className="list-main"><div style={{ color: 'var(--reset)' }}>Скинути всі досягнення</div><div className="muted small">історія відміток лишається</div></div></button>
         <input ref={file} type="file" accept="application/json,.json" hidden onChange={e => e.target.files?.[0] && restore(e.target.files[0])} />
       </div>
       <div className="muted small center pad">Трекер рутини · v1</div>
@@ -177,7 +178,7 @@ export function PauseSheet({ onClose }: { onClose: () => void }) {
             <span className="list-main">{p.reason}: {humanDate(p.from, false)} – {humanDate(p.to, false)}</span>
             {cmpKey(p.from, today) <= 0 && cmpKey(p.to, today) >= 0
               ? <button className="link small" onClick={() => update(s => { const x = s.pauses.find(y => y.id === p.id)!; if (cmpKey(x.from, today) >= 0) s.pauses = s.pauses.filter(y => y.id !== p.id); else x.to = addDays(today, -1) })}>Завершити</button>
-              : <button className="icon-btn sm" aria-label="Видалити паузу" onClick={() => { if (confirm(`Видалити паузу «${p.reason}»? Ці дні знову рахуватимуться.`)) update(s => { s.pauses = s.pauses.filter(y => y.id !== p.id) }) }}><Icon name="trash" size={18} color="var(--muted)" /></button>}
+              : <button className="icon-btn sm" aria-label="Видалити паузу" onClick={async () => { if (await ask(`Видалити паузу «${p.reason}»? Ці дні знову рахуватимуться.`)) update(s => { s.pauses = s.pauses.filter(y => y.id !== p.id) }) }}><Icon name="trash" size={18} color="var(--muted)" /></button>}
           </div>
         ))}
       </>}
@@ -245,8 +246,8 @@ export function HabitEdit({ habitId, onClose }: { habitId: string | null; onClos
       )}
       <div className="note small">{sType === 'perWeek' ? 'Стрік рахується тижнями: тиждень зараховано, якщо виконав N разів.' : 'У дні поза розкладом справа не рахується як пропуск і не ламає стрік.'}</div>
       <button className="btn primary" disabled={!valid} onClick={save}>Зберегти</button>
-      {ex && <button className="btn ghost danger" onClick={() => {
-        if (confirm(`Архівувати «${ex.name}»? Історія збережеться, але справа зникне зі списку.`)) { update(s => { s.habits.find(x => x.id === ex.id)!.archived = true }); onClose() }
+      {ex && <button className="btn ghost danger" onClick={async () => {
+        if (await ask(`Архівувати «${ex.name}»? Історія збережеться, але справа зникне зі списку.`)) { update(s => { s.habits.find(x => x.id === ex.id)!.archived = true }); onClose() }
       }}>Архівувати справу</button>}
     </Screen>
   )

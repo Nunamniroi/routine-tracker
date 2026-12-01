@@ -4,6 +4,7 @@ import { achId, nextMilestone, resetAchievements, tierOf, titleOf, trackKey, tra
 import { DAYS, plural } from '../lib/date'
 import { Flame, FLAME_STEPS } from '../ui/Flame'
 import { Icon, Segmented } from '../ui/kit'
+import { ask } from '../ui/confirm'
 
 const WEEKS: [string, string, string] = ['тиждень', 'тижні', 'тижнів']
 /** родовий відмінок після «до»: до 21 дня, до 30 днів */
@@ -52,8 +53,8 @@ function TrackCard({ t, earned, defaultOpen, onReset }: { t: Track; earned: Reco
             </div>
           ))}
         </div>
-        <button className="link small reset-ach" onClick={() => {
-          if (confirm(`Скинути досягнення «${t.name}»? Відлік почнеться з нуля, історія відміток не зміниться.`)) onReset()
+        <button className="link small reset-ach" onClick={async () => {
+          if (await ask(`Скинути досягнення «${t.name}»? Відлік почнеться з нуля, історія відміток не зміниться.`)) onReset()
         }}><Icon name="undo" size={14} /> Скинути досягнення</button>
       </>)}
     </div>

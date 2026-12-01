@@ -9,6 +9,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { justDragged, markDragEnd } from '../ui/dragGuard'
 import type { Abstain as A } from '../lib/types'
 import { Chips, Icon, Label, Screen, Segmented, Sheet } from '../ui/kit'
+import { ask } from '../ui/confirm'
 import type { Overlay } from '../App'
 import { progressColor } from '../ui/colors'
 import { Flame } from '../ui/Flame'
@@ -270,8 +271,8 @@ export function AbstainDetail({ id, onClose, onOpen }: { id: string; onClose: ()
                 <div>{startText(r.at)}</div>
                 {(r.trigger || r.note) && <div className="muted small">{[r.trigger, r.note].filter(Boolean).join(' — ')}</div>}
               </div>
-              <button className="icon-btn sm" aria-label="Видалити зрив" onClick={() => {
-                if (confirm('Видалити цей зрив з історії? Серії перерахуються.')) update(s => { const x = s.abstains.find(y => y.id === a.id)!; x.relapses = x.relapses.filter(q => !(q.at === r.at && q.loggedAt === r.loggedAt)) })
+              <button className="icon-btn sm" aria-label="Видалити зрив" onClick={async () => {
+                if (await ask('Видалити цей зрив з історії? Серії перерахуються.')) update(s => { const x = s.abstains.find(y => y.id === a.id)!; x.relapses = x.relapses.filter(q => !(q.at === r.at && q.loggedAt === r.loggedAt)) })
               }}><Icon name="trash" size={18} color="var(--muted)" /></button>
             </div>
           ))}
@@ -353,7 +354,7 @@ export function AbstainEdit({ id, onClose }: { id: string | null; onClose: () =>
         upsertAbstain(ex ? { ...ex, name: name.trim(), startAt: ts } : { id: uid(), name: name.trim(), startAt: ts, relapses: [], order: 0 })
         onClose()
       }}>Зберегти</button>
-      {ex && <button className="btn ghost danger" onClick={() => { if (confirm(`Видалити «${ex.name}» разом з історією?`)) { update(s => { s.abstains = s.abstains.filter(x => x.id !== ex.id) }); onClose() } }}>Видалити</button>}
+      {ex && <button className="btn ghost danger" onClick={async () => { if (await ask(`Видалити «${ex.name}» разом з історією?`)) { update(s => { s.abstains = s.abstains.filter(x => x.id !== ex.id) }); onClose() } }}>Видалити</button>}
     </Sheet>
   )
 }
@@ -372,8 +373,8 @@ export function AbstainDaySheet({ id, day, onClose, onOpen }: { id: string; day:
   const title = t0.charAt(0).toUpperCase() + t0.slice(1)
   // час за замовчуванням для нового зриву: зараз (якщо сьогодні) або 21:00 того дня
   const preset = isToday ? now : new Date(d0.getFullYear(), d0.getMonth(), d0.getDate(), 21, 0).getTime()
-  const del = (r: { at: number; loggedAt: number }) => {
-    if (confirm('Прибрати цей зрив? Серії перерахуються.')) update(s => { const x = s.abstains.find(y => y.id === id)!; x.relapses = x.relapses.filter(q => !(q.at === r.at && q.loggedAt === r.loggedAt)) })
+  const del = async (r: { at: number; loggedAt: number }) => {
+    if (await ask('Прибрати цей зрив? Серії перерахуються.')) update(s => { const x = s.abstains.find(y => y.id === id)!; x.relapses = x.relapses.filter(q => !(q.at === r.at && q.loggedAt === r.loggedAt)) })
   }
   return (
     <Sheet open onClose={onClose} title={title}>
@@ -381,8 +382,8 @@ export function AbstainDaySheet({ id, day, onClose, onOpen }: { id: string; day:
       {beforeStart ? (
         <>
           <p className="muted">Цей день раніше за початок відліку ({startText(a.startAt)}).</p>
-          <button className="btn primary" onClick={() => {
-            if (confirm(`Перенести початок «${a.name}» на ${d0.toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' })}? Дні з цієї дати рахуватимуться без зриву.`)) {
+          <button className="btn primary" onClick={async () => {
+            if (await ask(`Перенести початок «${a.name}» на ${d0.toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' })}? Дні з цієї дати рахуватимуться без зриву.`)) {
               update(s => { s.abstains.find(y => y.id === id)!.startAt = d0.getTime() }); onClose()
             }
           }}>Почати відлік з цього дня</button>

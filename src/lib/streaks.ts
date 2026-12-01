@@ -247,12 +247,13 @@ export interface GlobalStreak {
   record: number
   todayFull: boolean
   graceWarning: boolean // вчора був неповний день: сьогодні треба повний, інакше обнулиться
+  prevPartial: boolean // останній день перед сьогодні був неповним (незалежно від сьогоднішнього)
   graces: number // неповних днів у поточній серії
 }
 
 export function globalStreak(state: State, today: string): GlobalStreak {
   const first = firstDay(state)
-  if (!first) return { count: 0, record: 0, todayFull: false, graceWarning: false, graces: 0 }
+  if (!first) return { count: 0, record: 0, todayFull: false, graceWarning: false, prevPartial: false, graces: 0 }
   let count = 0
   let partials = 0
   let graces = 0
@@ -275,7 +276,8 @@ export function globalStreak(state: State, today: string): GlobalStreak {
   }
   const todayFull = dayStatus(state, today, today) === 'full'
   const graceWarning = !todayFull && lastNonPausedBeforeToday === 'partial' && count > 0
-  return { count, record: Math.max(count, globalRecord(state, today)), todayFull, graceWarning, graces }
+  const prevPartial = lastNonPausedBeforeToday === 'partial' && (count > 0 || todayFull)
+  return { count, record: Math.max(count, globalRecord(state, today)), todayFull, graceWarning, prevPartial, graces }
 }
 
 function globalRecord(state: State, today: string): number {
