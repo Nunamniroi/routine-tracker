@@ -14,7 +14,8 @@
 html, body, #root { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
 body { font-family: Onest, system-ui, sans-serif; font-size: var(--fs-m); line-height: 1.35; overscroll-behavior-y: contain; }
 /* перенос без «висячих» коротких рядків; заголовки — рівними рядками */
-body { text-wrap-style: pretty; } h1, h2, .sheet-title, .link-title, .section-title { text-wrap-style: balance; }
+body { text-wrap-style: pretty; overflow-wrap: break-word; } /* break-word — запобіжник: рве лише те, що не влазить навіть окремим рядком (шрифт 200 %) */
+.card.abst > .row-between:first-child { flex-wrap: wrap; row-gap: 8px; } .card.abst > .row-between:first-child > div { min-width: 0; flex: 1 1 160px; } h1, h2, .sheet-title, .link-title, .section-title { text-wrap-style: balance; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
 button:disabled { opacity: .4; cursor: default; }
 h1 { font-size: var(--fs-h1); font-weight: 700; margin: 4px 0 14px; letter-spacing: -.01em; }
@@ -419,7 +420,7 @@ html[data-theme="morning"] .hrow.mand, html[data-theme="day"] .hrow.mand, html[d
 .year-title { font-family: Unbounded, Onest, sans-serif; font-size: 22px; font-weight: 600; }
 /* головне число року — на всю ширину, щоб «послідовність» не рвалась посеред слова */
 .year-trio { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.year-trio > div:first-child { grid-column: 1 / -1; flex-direction: row; align-items: baseline; gap: 8px; }
+.year-trio > div:first-child { grid-column: 1 / -1; flex-direction: row; align-items: flex-end; gap: 8px; }
 .year-trio > div, .year-grid > div { background: var(--s2); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .year-trio b { font-size: var(--fs-xl); font-variant-numeric: tabular-nums; }
 .year-heat { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
@@ -514,6 +515,17 @@ html[data-theme="morning"] .badge.done, html[data-theme="day"] .badge.done, html
 @media (max-width: 380px) { .card:not(.abst) .row-between > .abst-num { gap: 8px; } .card:not(.abst) .big-num.d3 { font-size: 28px; } .card:not(.abst) .big-num.d4 { font-size: 23px; } }
 .abst-clean { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; text-align: right; }
 .clean-num { font-family: Unbounded, Onest, sans-serif; font-weight: 600; font-size: var(--fs-xl); line-height: 1; font-variant-numeric: tabular-nums; }
+/* Цифри-табло скрізь однакові: Unbounded, витягнуті по висоті, як великі числа серій.
+   Так «5/9» поруч із серією, відсотки й підсумки статистики виглядають одним стилем. */
+.num, .clean-num, .glance b, .year-trio b, .all-pct b, .ah-num b, .year-title {
+  font-family: Unbounded, Onest, sans-serif; font-weight: 600; font-variant-numeric: tabular-nums;
+  display: inline-block; transform: scaleY(1.22); transform-origin: 50% 100%; line-height: 1;
+}
+.glance b, .year-trio b, .ah-num b, .clean-num { margin-top: .2em; }
+.all-pct b, .year-title { margin-top: .25em; }
+.year-trio b, .glance b { align-self: flex-start; }
+.ah-num b { align-self: flex-end; transform-origin: 100% 100%; }
+.glance b { align-self: center; }
 .clean-num .muted { font-size: var(--fs-s); font-weight: 600; margin-left: 2px; }
 .big-num.fire, .hc-num.fire, .all-pct .fire, .ah-num .fire { color: var(--fire); }
 /* червона й синя кнопки в світлих темах — білий текст на темнішій заливці */

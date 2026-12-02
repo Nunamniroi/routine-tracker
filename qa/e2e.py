@@ -1139,6 +1139,27 @@ async def main():
             rec('E-46', 'Переноси тексту: без розриву слів і «…», прийменники й числа не відриваються, тире не на початку рядка (384 і 360 px)', not bad, bad[:6])
         await case('E-46', 'Переноси тексту', e46)
 
+        # E-47 Цифри-табло однакові: усі числа шрифтом Unbounded витягнуті по висоті так само, як велика серія
+        async def e47():
+            JS = """() => { const bad = []; document.querySelectorAll('body *').forEach(e => { if (!e.getClientRects().length || !/\\d/.test([...e.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join(''))) return;
+              if (!/Unbounded/.test(getComputedStyle(e).fontFamily.split(',')[0])) return; let ok = false
+              for (let p = e; p && p !== document.body; p = p.parentElement) { const m = getComputedStyle(p).transform; if (m !== 'none') { ok = Math.abs(new DOMMatrix(m).d - 1.22) < .01; break } }
+              if (!ok) bad.push(e.className + ' «' + e.textContent.trim().slice(0, 12) + '»') }); return bad }"""
+            bad = []
+            ctx, pg = await new(b, 'history'); await expand(pg)
+            async def scan(w):
+                await pg.wait_for_timeout(300)
+                bad.extend(w + ': ' + x for x in await pg.evaluate(JS))
+            await scan('Сьогодні')
+            for i, n in [(1, 'Не роблю'), (2, 'Досягнення'), (3, 'Статистика')]:
+                await pg.locator('.tab').nth(i).click(); await dismiss(pg); await scan(n)
+            await pg.get_by_text('Детальніше').click(); await scan('Статистика/рік')
+            await pg.locator('.ah-row').first.click(); await scan('Сторінка справи'); await pg.go_back(); await pg.wait_for_timeout(300)
+            await pg.locator('.tab').nth(1).click(); await pg.wait_for_timeout(300); await pg.locator('.card.abst').first.click(); await scan('Не роблю/сторінка')
+            await ctx.close()
+            rec('E-47', 'Цифри-табло (Unbounded) скрізь однакової висоти: витягнуті, як серія «Не роблю»', not bad, bad[:6])
+        await case('E-47', 'Цифри-табло', e47)
+
         await b.close()
 
 asyncio.run(main())

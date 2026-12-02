@@ -38,11 +38,11 @@ export function HabitCal({ habitId, onClose, onOpen }: { habitId: string; onClos
       right={<button className="icon-btn" onClick={() => onOpen({ type: 'habit', habitId: h.id })} aria-label="Налаштування справи"><Icon name="edit" size={26} /></button>}>
       <div className="card hc-top">
         <div className="hc-stat">
-          <div className="hc-num fire"><Flame days={unitW ? st.count * 7 : st.count} min={22} max={30} />{st.count}</div>
+          <div className="hc-num fire"><Flame days={unitW ? st.count * 7 : st.count} min={22} max={30} /><span className="num">{st.count}</span></div>
           <div className="muted small">{unitW ? 'тижнів зараз' : 'зараз'}</div>
         </div>
-        <div className="hc-stat"><div className="hc-num">{st.record}</div><div className="muted small">рекорд</div></div>
-        <div className="hc-stat"><div className="hc-num">{p != null ? `${p}%` : '—'}</div><div className="muted small">виконання</div></div>
+        <div className="hc-stat"><div className="hc-num"><span className="num">{st.record}</span></div><div className="muted small">рекорд</div></div>
+        <div className="hc-stat"><div className="hc-num"><span className="num">{p != null ? `${p}%` : '—'}</span></div><div className="muted small">виконання</div></div>
         <div className="hc-sub muted small">
           {h.schedule.type === 'perWeek'
             ? `${h.schedule.n} ${plural(h.schedule.n, ['раз', 'рази', 'разів'])} на тиждень · з ${new Date(h.createdAt + 'T12:00:00').toLocaleDateString('uk-UA', { day: 'numeric', month: 'long' })}`
