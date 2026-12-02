@@ -1,6 +1,15 @@
 # E2E за правилами. Кожен кейс: код, опис, PASS/FAIL. Вʼюпорт телефона 384×844, Europe/Kyiv.
 import asyncio, datetime, json, os, time, traceback
-from playwright.async_api import async_playwright
+from playwright.async_api import async_playwright, Locator, Page
+
+# застосунок ставить нерозривні пробіли (типографіка переносів) — у перевірках тексту порівнюємо зі звичайними
+def _nb(f):
+    async def g(self, *a, **k):
+        r = await f(self, *a, **k)
+        return [x.replace('\xa0', ' ') if isinstance(x, str) else x for x in r] if isinstance(r, list) else (r.replace('\xa0', ' ') if isinstance(r, str) else r)
+    return g
+for _c, _m in [(Locator, 'inner_text'), (Locator, 'all_inner_texts'), (Locator, 'text_content'), (Locator, 'all_text_contents'), (Page, 'inner_text'), (Page, 'text_content')]:
+    setattr(_c, _m, _nb(getattr(_c, _m)))
 SEED = open('qa/seed.js').read()
 URL = 'http://localhost:4173/'
 OUT = '/tmp/qa/e2e'; os.makedirs(OUT, exist_ok=True)
@@ -347,7 +356,8 @@ async def main():
                 return await rb.locator('.rule-sum').inner_text()
             summ = await rules_do(plus)
             ok8 = 'Масаж Живота і Спорт' in summ
-            ok9 = await pg.get_by_text('День зараховано').count() == 0 and await pg.get_by_text('пріоритетних 1 з 2').count() == 1
+            badge = (await pg.locator('.section-head, .collapsed').filter(has_text='Ранок').locator('.badge').inner_text()).replace('\xa0', ' ')
+            ok9 = await pg.get_by_text('День зараховано').count() == 0 and badge == '1 з 2'  # пріоритетні — першими: зараховано лише одну
             # у формі справи перемикача пріоритету більше немає
             await hswipe(pg, pg.locator('.hrow-wrap').filter(has_text='Спорт'), wait=pg.clock.run_for)
             await pg.locator('.hrow-wrap').filter(has_text='Спорт').get_by_role('button', name='Налаштування справи').click(); await pg.clock.run_for(500)
@@ -677,7 +687,7 @@ async def main():
               const bg = e => { const L = []; for (let p = e; p; p = p.parentElement) { const c = parse(getComputedStyle(p).backgroundColor); if (c.a > 0) { L.push(c); if (c.a >= .99) break } }
                 const h = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(); const n = parseInt(h.slice(1), 16); let b = { r: n >> 16 & 255, g: n >> 8 & 255, b: n & 255, a: 1 }
                 for (let i = L.length - 1; i >= 0; i--) b = over(L[i], b); return b }
-              const out = {}; for (const [name, sel] of Object.entries({ 'Відмітити вчора': '.page-head .link', 'Сьогодні 1 з 1': '.sec-count .ok-t', 'пріоритетних': '.sec-prio', 'Ранок 1/1': '.part.ok-m', 'Додати справу': '.dashed' })) {
+              const out = {}; for (const [name, sel] of Object.entries({ 'Відмітити вчора': '.page-head .link', 'Плашка рутини': '.section-head .badge.done', 'Плашка (не почато)': '.badge.none', 'Ранок 1/1': '.part.ok-m', 'Додати справу': '.dashed' })) {
                 const e = document.querySelector(sel); if (!e) { out[name] = 'нема'; continue } const s = getComputedStyle(e); const b = bg(e); const f = over(parse(s.color), b)
                 const x = lum(f), y = lum(b); out[name] = Math.round((Math.max(x, y) + .05) / (Math.min(x, y) + .05) * 10) / 10 } return out }"""
             res = {}
@@ -690,7 +700,7 @@ async def main():
                 await ctx.close()
             nums = [v for o in res.values() for k, v in o.items() if isinstance(v, float)]
             dark = all('rgb(255, 255, 255)' not in o['виконано (календар)'].split(' / ')[0] for o in res.values())
-            rec('E-32', 'Світлі теми: посилання, зелений/помаранчевий текст, підписи рутин — контраст ≥ 4.5; на помаранчевих клітинках темний текст', all(x >= 4.5 for x in nums) and dark, res)
+            rec('E-32', 'Світлі теми: посилання, зелений/помаранчевий текст, підписи рутин — контраст ≥ 4.5; на помаранчевих клітинках темний текст', all(x >= 4.5 for x in nums) and dark, {t: {k: v for k, v in o.items() if isinstance(v, float) and v < 4.5} for t, o in res.items()})
         await case('E-32', 'Контраст світлих тем', e32)
 
         # E-33 Великий системний шрифт (200%): нічого не вилазить за екран і не обрізається (аудит №6)
@@ -1067,6 +1077,67 @@ async def main():
                 await ctx.close()
             rec('E-45', '«Не роблю»: колір серії за стадією вогника; чисті дні за 30 після зриву −1 день, а не 0; контраст кольорів', all(res.values()), res)
         await case('E-45', 'Чисті дні й колір серії', e45)
+
+        # E-46 Переноси: без розриву слів, без «…», прийменник і число не відриваються, тире не починає рядок
+        WRAP_JS = r"""() => {
+  const out = []
+  const els = [...document.querySelectorAll('body *')].filter(e => e.getClientRects().length && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()))
+  for (const e of els) {
+    const cs = getComputedStyle(e)
+    if (cs.textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1) out.push(['ELLIPSIS', e.className, e.textContent.trim().slice(0, 60)])
+    // рядки всього блоку (включно з дочірніми інлайнами)
+    const blk = e.closest('div,button,p,span.small,label,h1,h2,b,li') || e
+    const walker = document.createTreeWalker(e, NodeFilter.SHOW_TEXT)
+    const lines = []; let n
+    while ((n = walker.nextNode())) {
+      if (n.parentElement !== e && getComputedStyle(n.parentElement).display !== 'inline') continue
+      const r = document.createRange()
+      for (let i = 0; i < n.length; i++) {
+        r.setStart(n, i); r.setEnd(n, i + 1)
+        const b = r.getClientRects()[0]; if (!b) continue
+        const top = Math.round(b.bottom)
+        let L = lines.find(l => Math.abs(l.top - top) < 10)
+        if (!L) { L = { top, s: '', prev: i > 0 ? n.data[i - 1] : ' ' }; lines.push(L) }
+        L.s += n.data[i]
+      }
+    }
+    lines.sort((a, b) => a.top - b.top)
+    if (lines.length > 1) {
+      const txt = lines.map(l => l.s.trim())
+      const last = txt[txt.length - 1].replace(/[\s·.,:;—-]/g, '')
+      const first = txt[0]
+      const bad = []
+      if (last.length <= 3) bad.push('ORPHAN')
+      if (lines.slice(1).some(l => !/\s/.test(l.prev) && /[\p{L}\d]/u.test(l.prev) && /^[\p{L}\d]/u.test(l.s))) bad.push('MIDWORD')
+      if (txt.some((t, i) => i < txt.length - 1 && /(^|\s)(з|і|й|в|у|до|на|та|о|а|по|за|від)$/i.test(t))) bad.push('DANGLING')
+      if (txt.slice(1).some(t => /^[—–·]/.test(t))) bad.push('DASH-START')
+      if (txt.some((t, i) => i < txt.length - 1 && /·$/.test(t) && /^\d{1,2}:\d\d$/.test(txt[i + 1]))) bad.push('TIME-ALONE')
+      if (txt.some((t, i) => i < txt.length - 1 && /\d$/.test(t) && /^(з|днів|дні|день|хв|с|км|тижн|раз|%|\/)/.test(txt[i + 1]))) bad.push('NUM-UNIT')
+      if (bad.length) out.push([bad.join(','), e.className, txt.join(' ⏎ ')])
+    }
+  }
+  return out
+}"""
+        async def e46():
+            bad = []
+            for w in [384, 360]:
+                ctx, pg = await new(b, 'history', extra="s.habits.find(h=>h.name==='Спорт').name='Ранкова зарядка з дихальними вправами і розтяжкою'")
+                await pg.set_viewport_size({'width': w, 'height': 844})
+                async def scan(where):
+                    await pg.wait_for_timeout(300)
+                    for kind, cls, txt in await pg.evaluate(WRAP_JS):
+                        kinds = [k for k in kind.split(',') if k != 'ORPHAN']  # коротке останнє слово назви справи — допустимо
+                        if kinds: bad.append(f'{w} {where}: {",".join(kinds)} «{txt[:60]}»')
+                await scan('Сьогодні згорнуто'); await expand(pg); await scan('Сьогодні')
+                for i, n in [(1, 'Не роблю'), (2, 'Досягнення'), (3, 'Статистика')]:
+                    await pg.locator('.tab').nth(i).click(); await dismiss(pg); await scan(n)
+                await pg.get_by_text('Детальніше').click(); await scan('Статистика/рік')
+                await pg.locator('.tab').nth(0).click(); await pg.wait_for_timeout(300)
+                await pg.locator('.page-head .icon-btn').first.click(); await scan('Налаштування'); await pg.go_back(); await pg.wait_for_timeout(300)
+                await pg.get_by_text('Відмітити вчора').click(); await scan('Редагування дня')
+                await ctx.close()
+            rec('E-46', 'Переноси тексту: без розриву слів і «…», прийменники й числа не відриваються, тире не на початку рядка (384 і 360 px)', not bad, bad[:6])
+        await case('E-46', 'Переноси тексту', e46)
 
         await b.close()
 

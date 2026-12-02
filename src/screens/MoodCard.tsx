@@ -38,7 +38,7 @@ export function MoodCard({ dateKey, draft, onDraft }: {
       </div>
       {noteOpen
         ? <>
-          <textarea ref={ta} className="input" rows={2} placeholder="Нотатка…" value={note ?? ''} onChange={e => setNote(e.target.value)}
+          <textarea ref={ta} className="input" rows={2} placeholder="Нотатка" value={note ?? ''} onChange={e => setNote(e.target.value)}
             onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} />
           {(focused || (!draft && note)) && (
             <div className="row-between small">

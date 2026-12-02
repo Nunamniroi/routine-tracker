@@ -143,18 +143,21 @@ function Section({ routine, habits, onOpen, collapsed, onToggle, dragging, hintI
   const { setNodeRef, isOver } = useDroppable({ id: routine })
   const doneN = habits.filter(h => state.days[today]?.entries[h.id]?.done).length
   const isM = routine === 'morning'
-  const gl = dayNeed(state, today).goal[routine]
-  const goalOk = gl.req > 0 ? gl.done >= gl.req && gl.prDone >= gl.prReq : doneN === habits.length
-  const cnt = gl.req > 0 ? `${Math.min(gl.done, gl.req)} з ${gl.req}` : `${doneN} з ${habits.length}`
-  const prTxt = gl.prReq > 0 ? `пріоритетних ${gl.prDone} з ${gl.prReq}` : ''
+  const need = dayNeed(state, today)
+  const gl = need.goal[routine]
+  // Одна плашка: скільки зараховано до мінімуму рутини. Пріоритетні рахуються першими, тож «1 з 1» без
+  // пріоритетної не буде; що саме лишилось — показує банер угорі та обведені картки. Окремий рядок
+  // «пріоритетних …» дублював це число і рвав заголовок на кілька рядків.
+  const goalOk = gl.req > 0 ? need[routine] === 0 : doneN === habits.length
+  const cnt = gl.req > 0 ? `${gl.req - need[routine]} з ${gl.req}` : `${doneN} з ${habits.length}`
+  const badge = <span className={'badge ' + (goalOk ? 'done' : (gl.req > 0 ? gl.req - need[routine] : doneN) ? 'part' : 'none')}>{goalOk ? '✓ ' : ''}{cnt}</span>
   if (!habits.length && !dragging) return null
   if (collapsed && !dragging) {
     return (
-      <button className="collapsed" onClick={onToggle}>
+      <button className="collapsed" onClick={onToggle} aria-label={`${isM ? 'Ранок' : 'Вечір'}: ${cnt}, розгорнути`}>
         <Icon name={isM ? 'sun' : 'moon'} size={20} color={isM ? 'var(--morning)' : 'var(--evening)'} />
         <span className="collapsed-title">{isM ? 'Ранок' : 'Вечір'}</span>
-        <span className={'badge ' + (goalOk ? 'done' : doneN ? 'part' : 'none')}>{goalOk ? '✓ ' : ''}{cnt}</span>
-        {prTxt && <span className={'sec-prio' + (gl.prDone >= gl.prReq ? ' ok' : '')}>{prTxt}</span>}
+        {badge}
         <span className="spacer" />
         <span className="muted small">розгорнути</span>
         <Icon name="chevd" size={18} color="var(--muted)" />
@@ -163,14 +166,11 @@ function Section({ routine, habits, onOpen, collapsed, onToggle, dragging, hintI
   }
   return (
     <div className={'section' + (dragging && isOver ? ' drop-over' : '')} ref={setNodeRef}>
-      <button className="section-head" onClick={onToggle} disabled={dragging}>
+      <button className="section-head" onClick={onToggle} disabled={dragging} aria-label={`${isM ? 'Ранок' : 'Вечір'}: ${cnt}, згорнути`}>
         <Icon name={isM ? 'sun' : 'moon'} size={20} color={isM ? 'var(--morning)' : 'var(--evening)'} />
         <span className="section-title">{isM ? 'Ранок' : 'Вечір'}</span>
+        {badge}
         <span className="spacer" />
-        <span className="sec-count">
-          <span className={goalOk ? 'ok-t' : 'muted'}>{cnt}</span>
-          {prTxt && <span className={'sec-prio' + (gl.prDone >= gl.prReq ? ' ok' : '')}>{prTxt}</span>}
-        </span>
         <Icon name="chevu" size={16} color="var(--muted)" />
       </button>
       <SortableContext id={routine} items={habits.map(h => h.id)} strategy={verticalListSortingStrategy}>

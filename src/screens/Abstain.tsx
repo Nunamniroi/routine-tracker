@@ -347,7 +347,7 @@ export function RelapseSheet({ id, past, presetAt, onClose, onToast }: { id: str
       </>}
       <Label>Що спровокувало? (необовʼязково)</Label>
       <Chips options={TRIGGERS} value={trigger} onChange={setTrigger} />
-      <input className="input" placeholder="Нотатка…" value={note} onChange={e => setNote(e.target.value)} />
+      <input className="input" placeholder="Нотатка" value={note} onChange={e => setNote(e.target.value)} />
       <button className="btn danger-fill" disabled={!valid} onClick={confirm}>Так, зірвався</button>
       <button className="btn ghost" onClick={onClose}>Скасувати</button>
       <div className="muted small center">Помилився? Помилку можна скасувати протягом 10 хвилин</div>

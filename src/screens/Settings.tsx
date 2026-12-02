@@ -295,7 +295,7 @@ export function HabitEdit({ habitId, onClose }: { habitId: string | null; onClos
         {h.kind === 'time' && <>
           <Segmented value={h.timerMode ?? 'both'} onChange={(v: TimerMode) => p({ timerMode: v })} options={[['timer', 'Таймер'], ['manual', 'Вручну'], ['both', 'Обидва']]} />
         </>}
-        {h.kind === 'number' && <input className="input hf-field" value={h.unit ?? ''} placeholder="Одиниця: км, повтори, сторінки…" onChange={e => p({ unit: e.target.value })} />}
+        {h.kind === 'number' && <input className="input hf-field" value={h.unit ?? ''} placeholder="Одиниця: км, повтори, сторінки" onChange={e => p({ unit: e.target.value })} />}
 
         {h.kind !== 'check' && <>
           <Sec title="Ціль на день" />

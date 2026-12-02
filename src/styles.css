@@ -13,6 +13,8 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body, #root { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
 body { font-family: Onest, system-ui, sans-serif; font-size: var(--fs-m); line-height: 1.35; overscroll-behavior-y: contain; }
+/* перенос без «висячих» коротких рядків; заголовки — рівними рядками */
+body { text-wrap-style: pretty; } h1, h2, .sheet-title, .link-title, .section-title { text-wrap-style: balance; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
 button:disabled { opacity: .4; cursor: default; }
 h1 { font-size: var(--fs-h1); font-weight: 700; margin: 4px 0 14px; letter-spacing: -.01em; }
@@ -57,7 +59,7 @@ p { margin: 6px 0 12px; }
 .section-title { font-size: var(--fs-l); font-weight: 600; }
 .collapsed { display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: 14px; padding: 13px 14px; margin-top: 6px; }
 .collapsed-title { font-weight: 600; }
-.badge { border-radius: 10px; padding: 3px 9px; font-size: var(--fs-s); font-weight: 700; }
+.badge { border-radius: 10px; padding: 3px 9px; font-size: var(--fs-s); font-weight: 700; white-space: nowrap; flex: none; }
 .badge.done { background: rgba(61, 220, 132, .16); color: var(--done-t); }
 .badge.part { background: rgba(255, 184, 107, .14); color: var(--morning-t); }
 .badge.none { background: var(--s2); color: var(--muted); }
@@ -405,7 +407,8 @@ html[data-theme="morning"] .hrow.mand, html[data-theme="day"] .hrow.mand, html[d
 .icon-btn:disabled { opacity: .4; }
 
 /* ── статистика: коротко / рік / усі справи ── */
-.ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+/* довгі назви переносяться, а не обрізаються «…» */
+.ell { min-width: 0; overflow-wrap: break-word; }
 .grace-t { color: var(--grace-t); }
 .glance { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; gap: 0; padding: 12px 6px; }
 .glance > div { display: flex; flex-direction: column; gap: 2px; }
@@ -414,12 +417,14 @@ html[data-theme="morning"] .hrow.mand, html[data-theme="day"] .hrow.mand, html[d
 .glance b .muted { font-size: var(--fs-m); font-weight: 600; }
 .year { gap: 10px; }
 .year-title { font-family: Unbounded, Onest, sans-serif; font-size: 22px; font-weight: 600; }
-.year-trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+/* головне число року — на всю ширину, щоб «послідовність» не рвалась посеред слова */
+.year-trio { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.year-trio > div:first-child { grid-column: 1 / -1; flex-direction: row; align-items: baseline; gap: 8px; }
 .year-trio > div, .year-grid > div { background: var(--s2); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .year-trio b { font-size: var(--fs-xl); font-variant-numeric: tabular-nums; }
 .year-heat { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
 .yh { background: var(--s2); border-radius: 10px; padding: 6px 7px; display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: var(--fs-xs); color: var(--text); min-height: 44px; }
-.yh span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yh span { overflow-wrap: break-word; }
 .yh b { font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
 .yh.hot { color: var(--on-accent); }
 .yh.fut { opacity: .45; }
@@ -480,10 +485,6 @@ html[data-theme="morning"] .dashed, html[data-theme="day"] .dashed, html[data-th
 .rule-block .list-row { border-bottom: 0; }
 .rule-sub { padding-top: 0 !important; padding-left: 2px; }
 .rule-sub .list-main > div:first-child { font-size: var(--fs-s); }
-.sec-count { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; }
-.sec-prio { font-size: var(--fs-xs); color: var(--fire-t); font-weight: 500; }
-.sec-prio.ok { color: var(--done-t); }
-.collapsed .sec-prio { margin-left: 2px; }
 .rule-prio { padding: 0 0 10px 30px; display: flex; flex-direction: column; gap: 6px; }
 .rule-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .rule-chip { border-radius: 999px; padding: 6px 12px; font-size: var(--fs-s); background: var(--s2); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
@@ -499,6 +500,8 @@ html[data-theme="morning"] .dashed, html[data-theme="day"] .dashed, html[data-th
 html[data-theme="morning"] { --pct-mix: 45%; --heat1: #B45309; --heat2: #C2410C; --heat3: #9A3412; --heat4: #A16207; --fire-t: #9E3D08; --done-t: #0F6E3C; --grace-t: #7A5900; --reset-t: #B3261E; --morning-t: #8A4C0B; --evening-t: #4A3EC4; --muted: #6A5A60; --on-accent: #221A1E; }
 html[data-theme="day"] { --pct-mix: 45%; --heat1: #B45309; --heat2: #C2410C; --heat3: #9A3412; --heat4: #A16207; --fire-t: #9E3D08; --done-t: #0F6E3C; --grace-t: #7A5900; --reset-t: #B3261E; --morning-t: #8A4C0B; --evening-t: #4A3EC4; --muted: #556274; --on-accent: #14202E; }
 html[data-theme="noon"] { --pct-mix: 45%; --heat1: #B45309; --heat2: #C2410C; --heat3: #9A3412; --heat4: #A16207; --fire-t: #9E3D08; --done-t: #0F6E3C; --grace-t: #6E5000; --reset-t: #A8221B; --morning-t: #7E4509; --evening-t: #3F33B0; --muted: #66573A; --on-accent: #2A1E0A; }
+/* плашка рутини на теплому фоні обіду: темніший зелений, щоб контраст був ≥ 4.5 */
+html[data-theme="morning"] .badge.done, html[data-theme="day"] .badge.done, html[data-theme="noon"] .badge.done { color: #0A5A31; }
 /* великі числа (≥ 18.66px жирним) — досить 3:1, лишаються яскравими */
 /* серія «не роблю»: колір за стадією вогника */
 .big-num.heat1 { color: var(--heat1); } .big-num.heat2 { color: var(--heat2); } .big-num.heat3 { color: var(--heat3); } .big-num.heat4 { color: var(--heat4); }
@@ -529,7 +532,7 @@ html[data-theme="morning"] .btn.pause-fill, html[data-theme="day"] .btn.pause-fi
 .field-error { color: var(--reset-t); font-size: var(--fs-s); }
 
 /* великий системний шрифт (WCAG 1.4.4/1.4.10): переносимо, а не обрізаємо. При звичайному шрифті нічого не змінюється. */
-.tab span { white-space: normal; text-align: center; line-height: 1.15; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere; max-width: 100%; padding: 0 2px; }
+.tab span { white-space: normal; text-align: center; line-height: 1.15; overflow-wrap: break-word; max-width: 100%; padding: 0 2px; }
 .tab { min-width: 0; }
 .streak-card { flex-wrap: wrap; row-gap: 10px; }
 .hrow { flex-wrap: wrap; row-gap: 6px; }
@@ -540,10 +543,10 @@ html[data-theme="morning"] .btn.pause-fill, html[data-theme="day"] .btn.pause-fi
 .hc-top > .hc-sub { flex-basis: 100%; }
 .hc-num { flex-wrap: wrap; }
 .abst-num { flex-wrap: wrap; }
-.seg-item { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
-.glance > div { min-width: 0; overflow-wrap: anywhere; padding: 0 4px; }
+.seg-item { min-width: 0; overflow-wrap: break-word; }
+.glance > div { min-width: 0; overflow-wrap: break-word; padding: 0 4px; }
 .all-pct { flex-wrap: wrap; }
-.year-trio > div, .year-grid > div { overflow-wrap: anywhere; hyphens: auto; }
+.year-trio > div, .year-grid > div { overflow-wrap: break-word; }
 .row-between.wrap { flex-wrap: wrap; gap: 4px 10px; }
 
 /* стан дня не лише кольором (WCAG 1.4.1): повний — заливка, пощада — половина, зрив — у риску, пауза — пунктир */
@@ -586,3 +589,5 @@ button.list-main::after { inset: -14px 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+/* дуже вузькі екрани: місяці року в 3 колонки й компактніший перемикач — без розриву слів */
+@media (max-width: 350px) { .year-heat { grid-template-columns: repeat(3, 1fr); } .seg-item { padding-left: 4px; padding-right: 4px; font-size: var(--fs-xs); } }
