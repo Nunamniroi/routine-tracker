@@ -1035,6 +1035,39 @@ async def main():
             rec('E-44', 'Типографіка: Onest + шкала 12/14/16/18/22/30, без моноширинного; поля форми однакові; назви в «Усі справи» рівно', all(res.values()), [sorted(bad)[:8], res])
         await case('E-44', 'Типографіка', e44)
 
+        # E-45 «Не роблю»: колір серії за стадією вогника, а не за рекордом; «чисті дні за 30» не обнуляються після зриву
+        async def e45():
+            import re
+            res = {}
+            def rgb(c): return [float(x) for x in re.findall(r'[\d.]+', c)][:3]
+            def lum(c):
+                x = [v / 255 for v in c]; x = [v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in x]
+                return 0.2126 * x[0] + 0.7152 * x[1] + 0.0722 * x[2]
+            def ratio(a, b): l1, l2 = lum(a), lum(b); return (max(l1, l2) + .05) / (min(l1, l2) + .05)
+            for theme, bg in [('night', [0x16, 0x18, 0x1E]), ('morning', [255, 255, 255])]:
+                ctx, pg = await new(b, 'history', extra=f"s.settings.theme = '{theme}'")
+                await pg.locator('.tab').nth(1).click(); await pg.wait_for_timeout(400)
+                card = lambda n: pg.locator('.card.abst').filter(has_text=n)
+                cls = {n: await card(n).locator('.big-num').get_attribute('class') for n in ['Алкоголь', 'Травка', 'Дуже довга']}
+                if theme == 'night':
+                    # 20 днів при рекорді 30: раніше сіре, тепер помаранчеве; 0 днів — звичайне; 400 — золоте
+                    res['20 днів (рекорд 30) — помаранчевий'] = 'heat2' in cls['Алкоголь']
+                    res['щойно зірвався — без кольору'] = 'heat' not in cls['Травка']
+                    res['400 днів — золотий'] = 'heat4' in cls['Дуже довга']
+                    clean = {n: await card(n).locator('.clean-num').inner_text() for n in ['Алкоголь', 'Травка', 'Дуже довга']}
+                    res['чисті дні: 29/30, 0/1, 30/30'] = [clean[n].replace('\n', '') for n in ['Алкоголь', 'Травка', 'Дуже довга']] == ['29/30', '0/1', '30/30']
+                    await card('Алкоголь').get_by_role('button', name='Зірвався').click(); await pg.wait_for_timeout(400)
+                    await pg.get_by_role('button', name='Так, зірвався').click(); await pg.wait_for_timeout(600)
+                    res['після зриву: серія 0, а чистих 28/30, не 0'] = (await card('Алкоголь').locator('.big-num').inner_text() == '0'
+                        and (await card('Алкоголь').locator('.clean-num').inner_text()).replace('\n', '') == '28/30')
+                for n in ['Алкоголь', 'Дуже довга']:
+                    c = await card(n).locator('.big-num').evaluate('e => getComputedStyle(e).color')
+                    if 'heat' in (await card(n).locator('.big-num').get_attribute('class')):
+                        res[f'{theme}: контраст «{n}» ≥ 3'] = round(ratio(rgb(c), bg), 1) >= 3
+                await ctx.close()
+            rec('E-45', '«Не роблю»: колір серії за стадією вогника; чисті дні за 30 після зриву −1 день, а не 0; контраст кольорів', all(res.values()), res)
+        await case('E-45', 'Чисті дні й колір серії', e45)
+
         await b.close()
 
 asyncio.run(main())

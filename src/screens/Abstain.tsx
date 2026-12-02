@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useStore, uid } from '../lib/store'
-import { abstainStats, fmtSpan, spanShort } from '../lib/streaks'
+import { abstainStats, cleanDays, fmtSpan, spanShort } from '../lib/streaks'
 import { DAYS, HOURS, MINS, plural, humanDate, dayKey, monthTitle, WD_SHORT } from '../lib/date'
 import { QUOTES } from '../lib/quotes'
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core'
@@ -12,7 +12,7 @@ import { Chips, Icon, Label, Screen, Segmented, Sheet } from '../ui/kit'
 import { ask, askLeave, leaveGuard } from '../ui/confirm'
 import type { Overlay } from '../App'
 import { progressColor } from '../ui/colors'
-import { Flame } from '../ui/Flame'
+import { Flame, flameStage } from '../ui/Flame'
 import { DAY_MILESTONES, achFromFor, clipAbstain, titleOf } from '../lib/achievements'
 
 const UNDO_MS = 10 * 60 * 1000
@@ -86,6 +86,21 @@ function QuoteRotator() {
   )
 }
 
+// Колір числа серії теплішає разом з вогником (1 день → 7 → 30 → 100), а не залежить від рекорду:
+// довгий минулий рекорд більше не робить нову серію «сірою».
+const heat = (ms: number) => { const st = flameStage(Math.floor(ms / DAY_MS)); return st === 0 ? '' : st <= 2 ? ' heat1' : st <= 4 ? ' heat2' : st <= 6 ? ' heat3' : ' heat4' }
+
+/** Чисті дні за останні 30 (для нової звички — від початку) — поруч із серією і не обнуляються: один зрив забирає один день, а не все */
+function Clean({ a, now }: { a: A; now: number }) {
+  const { clean, total } = cleanDays(a, now)
+  return (
+    <div className="abst-clean" aria-label={`Чистих днів: ${clean} з ${total}`}>
+      <span className="clean-num">{clean}<span className="muted">/{total}</span></span>
+      <span className="muted small">чистих днів</span>
+    </div>
+  )
+}
+
 function AbstainCard({ a, now, onOpen }: { a: A; now: number; onOpen: (o: Overlay) => void }) {
   const { state, update } = useStore()
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: a.id })
@@ -108,18 +123,18 @@ function AbstainCard({ a, now, onOpen }: { a: A; now: number; onOpen: (o: Overla
             <div className="link-title">{a.name}</div>
             <div className="muted small">{a.relapses.length ? 'Після зриву' : 'Початок'}: {startText(st.lastStart)}</div>
           </div>
-          <Icon name="chevr" size={20} color="var(--muted)" />
+          <button className="btn-outline danger" onPointerDown={stop} onClick={e => { stop(e); onOpen({ type: 'relapse', id: a.id }) }}>Зірвався</button>
         </div>
         <div className="row-between">
           <div className={'abst-num' + (cur.days >= 100 ? ' wide' : '')}>
             <Flame days={Math.floor(st.currentMs / DAY_MS)} min={22} max={cur.days >= 100 ? 34 : 42} />
-            <span className={'big-num' + (st.isRecord && a.relapses.length ? ' fire' : '') + (cur.days >= 1000 ? ' d4' : cur.days >= 100 ? ' d3' : '')}>{cur.days}</span>
+            <span className={'big-num' + heat(st.currentMs) + (cur.days >= 1000 ? ' d4' : cur.days >= 100 ? ' d3' : '')}>{cur.days}</span>
             <span className="abst-side">
               <span className="muted">{cur.unit}</span>
               <span className="clock">{clock(st.currentMs)}</span>
             </span>
           </div>
-          <button className="btn-outline danger" onPointerDown={stop} onClick={e => { stop(e); onOpen({ type: 'relapse', id: a.id }) }}>Зірвався</button>
+          <Clean a={a} now={now} />
         </div>
         <NextGoal st={abstainStats(clipAbstain(a, achFromFor(state, 'abst', a.id)), now)} />
         <div className="small">
@@ -205,10 +220,13 @@ export function AbstainDetail({ id, onClose, onOpen }: { id: string; onClose: ()
     <Screen title={a.name} onBack={onClose} right={<button className="icon-btn" onClick={() => onOpen({ type: 'abstainEdit', id: a.id })} aria-label="Редагувати"><Icon name="edit" size={20} color="var(--muted)" /></button>}>
       <div className="card">
         <div className="muted small">{a.relapses.length ? 'Після зриву' : 'Початок'}: {startText(st.lastStart)}</div>
-        <div className="abst-num">
-          <Flame days={Math.floor(st.currentMs / DAY_MS)} min={30} max={60} />
-          <span className={'big-num' + (st.isRecord && a.relapses.length ? ' fire' : '')}>{cur.days}</span>
-          <span className="abst-side"><span className="muted">{cur.unit}</span><span className="clock">{clock(st.currentMs)}</span></span>
+        <div className="row-between">
+          <div className="abst-num">
+            <Flame days={Math.floor(st.currentMs / DAY_MS)} min={30} max={cur.days >= 100 ? 40 : 60} />
+            <span className={'big-num' + heat(st.currentMs) + (cur.days >= 1000 ? ' d4' : cur.days >= 100 ? ' d3' : '')}>{cur.days}</span>
+            <span className="abst-side"><span className="muted">{cur.unit}</span><span className="clock">{clock(st.currentMs)}</span></span>
+          </div>
+          <Clean a={a} now={now} />
         </div>
         <NextGoal st={abstainStats(clipAbstain(a, achFromFor(state, 'abst', a.id)), now)} />
         <button className="btn danger-fill" style={{ marginTop: 6 }} onClick={() => onOpen({ type: 'relapse', id: a.id })}>Зірвався</button>

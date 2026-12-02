@@ -3,6 +3,7 @@
   --text: #F3F1EC; --muted: #8B909A; --fire: #FF7A2F; --done: #3DDC84;
   --grace: #F5C542; --reset: #F0525A; --morning: #FFB86B; --evening: #9A8CFF; --pause: #5AB4FF;
   --safe-b: env(safe-area-inset-bottom, 0px); --on-accent: #0E0F12; --bar: #0E0F12; --bg-grad: none; --doodle: none;
+  --heat1: #FFB547; --heat2: #FF7A2F; --heat3: #FF5A1F; --heat4: #FFD54A;
   --fire-t: var(--fire); --done-t: var(--done); --grace-t: var(--grace); --reset-t: var(--reset); --morning-t: var(--morning); --evening-t: var(--evening); --pct-mix: 100%;
   /* шкала тексту (MD3): 12 підпис · 14 другорядний · 16 основний · 18 заголовок блоку · 22 заголовок · 30 заголовок екрана.
      Цифри-«табло» (Unbounded) мають власні розміри під свої місця. */
@@ -495,10 +496,22 @@ html[data-theme="morning"] .dashed, html[data-theme="day"] .dashed, html[data-th
 .save-error button { flex: none; min-height: 48px; padding: 0 14px; border-radius: 12px; background: rgba(255,255,255,.18); color: #fff; font-weight: 700; }
 
 /* контраст світлих тем (WCAG 1.4.3): текстові відтінки, темний текст на акцентних заливках */
-html[data-theme="morning"] { --pct-mix: 45%; --fire-t: #9E3D08; --done-t: #0F6E3C; --grace-t: #7A5900; --reset-t: #B3261E; --morning-t: #8A4C0B; --evening-t: #4A3EC4; --muted: #6A5A60; --on-accent: #221A1E; }
-html[data-theme="day"] { --pct-mix: 45%; --fire-t: #9E3D08; --done-t: #0F6E3C; --grace-t: #7A5900; --reset-t: #B3261E; --morning-t: #8A4C0B; --evening-t: #4A3EC4; --muted: #556274; --on-accent: #14202E; }
-html[data-theme="noon"] { --pct-mix: 45%; --fire-t: #9E3D08; --done-t: #0F6E3C; --grace-t: #6E5000; --reset-t: #A8221B; --morning-t: #7E4509; --evening-t: #3F33B0; --muted: #66573A; --on-accent: #2A1E0A; }
+html[data-theme="morning"] { --pct-mix: 45%; --heat1: #B45309; --heat2: #C2410C; --heat3: #9A3412; --heat4: #A16207; --fire-t: #9E3D08; --done-t: #0F6E3C; --grace-t: #7A5900; --reset-t: #B3261E; --morning-t: #8A4C0B; --evening-t: #4A3EC4; --muted: #6A5A60; --on-accent: #221A1E; }
+html[data-theme="day"] { --pct-mix: 45%; --heat1: #B45309; --heat2: #C2410C; --heat3: #9A3412; --heat4: #A16207; --fire-t: #9E3D08; --done-t: #0F6E3C; --grace-t: #7A5900; --reset-t: #B3261E; --morning-t: #8A4C0B; --evening-t: #4A3EC4; --muted: #556274; --on-accent: #14202E; }
+html[data-theme="noon"] { --pct-mix: 45%; --heat1: #B45309; --heat2: #C2410C; --heat3: #9A3412; --heat4: #A16207; --fire-t: #9E3D08; --done-t: #0F6E3C; --grace-t: #6E5000; --reset-t: #A8221B; --morning-t: #7E4509; --evening-t: #3F33B0; --muted: #66573A; --on-accent: #2A1E0A; }
 /* великі числа (≥ 18.66px жирним) — досить 3:1, лишаються яскравими */
+/* серія «не роблю»: колір за стадією вогника */
+.big-num.heat1 { color: var(--heat1); } .big-num.heat2 { color: var(--heat2); } .big-num.heat3 { color: var(--heat3); } .big-num.heat4 { color: var(--heat4); }
+/* чисті дні поруч із серією */
+.row-between > .abst-num { min-width: 0; }
+.big-num.d3 { font-size: 33px; } .big-num.d4 { font-size: 27px; }
+/* вузький екран: чисті дні переходять нижче, а не налазять на серію */
+.row-between:has(> .abst-clean) { flex-wrap: wrap; row-gap: 4px; }
+.abst-clean { margin-left: auto; }
+@media (max-width: 380px) { .card:not(.abst) .row-between > .abst-num { gap: 8px; } .card:not(.abst) .big-num.d3 { font-size: 28px; } .card:not(.abst) .big-num.d4 { font-size: 23px; } }
+.abst-clean { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; text-align: right; }
+.clean-num { font-family: Unbounded, Onest, sans-serif; font-weight: 600; font-size: var(--fs-xl); line-height: 1; font-variant-numeric: tabular-nums; }
+.clean-num .muted { font-size: var(--fs-s); font-weight: 600; margin-left: 2px; }
 .big-num.fire, .hc-num.fire, .all-pct .fire, .ah-num .fire { color: var(--fire); }
 /* червона й синя кнопки в світлих темах — білий текст на темнішій заливці */
 html[data-theme="morning"] .btn.danger-fill, html[data-theme="day"] .btn.danger-fill, html[data-theme="noon"] .btn.danger-fill { background: #B3261E; color: #fff; }

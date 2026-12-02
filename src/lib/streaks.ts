@@ -376,6 +376,18 @@ export function abstainStats(a: Abstain, now: number): AbstainStats {
   }
 }
 
+/** Чисті дні за останні `span` календарних днів, сьогодні включно (як у календарі звички: день без зриву = чистий).
+ *  Після зриву не обнуляються — один зрив забирає один день. Дні до початку звички не рахуються. */
+export function cleanDays(a: Abstain, now: number, span = 30): { clean: number; total: number } {
+  const key = (t: number | Date) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}` }
+  const bad = new Set(a.relapses.filter(r => r.at <= now).map(r => key(r.at)))
+  const start = new Date(a.startAt); start.setHours(0, 0, 0, 0)
+  const d = new Date(now); d.setHours(0, 0, 0, 0)
+  let clean = 0, total = 0
+  for (; total < span && d >= start; d.setDate(d.getDate() - 1)) { total++; if (!bad.has(key(d))) clean++ }
+  return { clean, total }
+}
+
 /** Тривалість одним числом: «12 днів» / «5 годин» / «3 хвилини» */
 export function spanShort(ms: number, _compact = false): string {
   const m = Math.floor(Math.max(0, ms) / 60000)
