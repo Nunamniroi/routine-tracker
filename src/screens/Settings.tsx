@@ -3,7 +3,7 @@ import { useStore, uid, emptyState, parseBackup } from '../lib/store'
 import { activeHabits, isMandatory, rulesOf, setMandatory } from '../lib/streaks'
 import { addDays, cmpKey, humanDate, diffDays, plural, DAYS } from '../lib/date'
 import type { Habit, HabitKind, Routine, State, TimerMode } from '../lib/types'
-import { Chips, DurationInput, Icon, Label, Screen, Segmented, Sheet, Stepper, Switch, parseDuration } from '../ui/kit'
+import { Chips, DurationInput, Icon, Label, Screen, Segmented, Sheet, Stepper, Switch, parseDuration, showToast } from '../ui/kit'
 import { ask, askLeave, inform, leaveGuard } from '../ui/confirm'
 import { fmtDuration } from '../lib/date'
 import type { Overlay } from '../App'
@@ -48,6 +48,7 @@ export function SettingsScreen({ onClose, onOpen }: { onClose: () => void; onOpe
   const st = state.settings
   const set = (fn: (s: State['settings']) => void) => update(s => fn(s.settings))
   const activePause = state.pauses.filter(p => cmpKey(p.to, today) >= 0)
+  const archived = state.habits.filter(h => h.archived).sort((a, b) => a.name.localeCompare(b.name, 'uk'))
 
   const restore = async (f: File) => {
     try {
@@ -70,6 +71,23 @@ export function SettingsScreen({ onClose, onOpen }: { onClose: () => void; onOpe
         ))}
         <button className="list-row add" onClick={() => onOpen({ type: 'habit', habitId: null })}><Icon name="plus" size={18} /> Додати справу</button>
       </div>
+
+      {archived.length > 0 && <>
+        <div className="group-title">АРХІВ</div>
+        <div className="card list">
+          {archived.map(h => (
+            <div className="list-row" key={h.id}>
+              <Icon name={h.routine === 'morning' ? 'sun' : 'moon'} size={18} color="var(--muted)" />
+              <div className="list-main muted">{h.name}</div>
+              <button className="btn-outline accent" onClick={() => {
+                update(s => { s.habits.find(x => x.id === h.id)!.archived = false })
+                showToast(`«${h.name}» повернено в ${h.routine === 'morning' ? 'ранок' : 'вечір'}`)
+              }}>Повернути</button>
+            </div>
+          ))}
+          <div className="list-note muted small">Історія й рекорди збережені — справа повернеться разом з ними.</div>
+        </div>
+      </>}
 
       <div className="group-title">НАГАДУВАННЯ</div>
       <div className="card list">
@@ -338,7 +356,7 @@ export function HabitEdit({ habitId, onClose }: { habitId: string | null; onClos
 
         <button className="btn primary hf-save" onClick={save}>{ex ? 'Зберегти' : 'Додати справу'}</button>
         {ex && <button className="btn ghost danger" onClick={async () => {
-          if (await ask(`Архівувати «${ex.name}»? Історія збережеться, але справа зникне зі списку.`)) { update(s => { s.habits.find(x => x.id === ex.id)!.archived = true; setMandatory(s, ex.id, false, today) }); onClose() }
+          if (await ask(`Архівувати «${ex.name}»? Справа зникне зі списку, а історія збережеться. Повернути можна в Налаштуваннях → Архів.`)) { update(s => { s.habits.find(x => x.id === ex.id)!.archived = true; setMandatory(s, ex.id, false, today) }); onClose() }
         }}>Архівувати справу</button>}
       </div>
     </Screen>

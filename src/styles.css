@@ -359,6 +359,12 @@ html[data-theme="evening"] .sheet, html[data-theme="night"] .sheet { background:
 .card.abst .row-between { gap: 8px; }
 .card.abst .abst-num { min-width: 0; gap: 6px; }
 .card.abst .btn-outline { flex: none; }
+.btn-outline.accent { border-color: color-mix(in srgb, var(--fire) 60%, transparent); color: var(--fire-t); flex: none; }
+.list-note { padding: 10px 0 2px; }
+/* порожній екран «Не роблю»: що це і з чого почати */
+.abst-empty { display: flex; flex-direction: column; gap: 10px; }
+.abst-empty-title { font-size: var(--fs-l); font-weight: 600; }
+.abst-empty p { margin: 0; font-size: var(--fs-s); }
 .card.abst .big-num.d3 { font-size: 33px; }
 .card.abst .big-num.d4 { font-size: 27px; }
 .card.abst .abst-side { min-width: 0; }

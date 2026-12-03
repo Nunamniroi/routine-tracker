@@ -101,6 +101,9 @@ function Clean({ a, now }: { a: A; now: number }) {
   )
 }
 
+// підказки для першої звички «не роблю»: тап відкриває форму з уже вписаною назвою
+const ABSTAIN_IDEAS = ['Солодке', 'Соцмережі на ніч', 'Кава', 'Алкоголь', 'Куріння']
+
 function AbstainCard({ a, now, onOpen }: { a: A; now: number; onOpen: (o: Overlay) => void }) {
   const { state, update } = useStore()
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: a.id })
@@ -185,6 +188,16 @@ export function AbstainScreen({ onOpen }: { onOpen: (o: Overlay) => void }) {
         </SortableContext>
         <DragOverlay>{active ? <div className="drag-ghost"><AbstainCard a={active} now={now} onOpen={() => {}} /></div> : null}</DragOverlay>
       </DndContext>
+      {!list.length && (
+        <div className="card abst-empty">
+          <div className="abst-empty-title">Скільки ти вже без…</div>
+          <p className="muted">Лічильник часу без звички, яку кидаєш: солодкого, соцмереж перед сном, кави. Зрив скидає серію, але чисті дні за місяць лишаються.</p>
+          <div className="muted small">Почни з підказки:</div>
+          <div className="chips">
+            {ABSTAIN_IDEAS.map(n => <button key={n} className="chip" onClick={() => onOpen({ type: 'abstainEdit', id: null, preset: n })}>{n}</button>)}
+          </div>
+        </div>
+      )}
       <button className="dashed" onClick={() => onOpen({ type: 'abstainEdit', id: null })}><Icon name="plus" size={18} /> Додати звичку</button>
     </div>
   )
@@ -355,10 +368,10 @@ export function RelapseSheet({ id, past, presetAt, onClose, onToast }: { id: str
   )
 }
 
-export function AbstainEdit({ id, onClose }: { id: string | null; onClose: () => void }) {
+export function AbstainEdit({ id, preset, onClose }: { id: string | null; preset?: string; onClose: () => void }) {
   const { state, now, upsertAbstain, update } = useStore()
   const ex = id ? state.abstains.find(x => x.id === id) : undefined
-  const [name, setName] = useState(ex?.name ?? '')
+  const [name, setName] = useState(ex?.name ?? preset ?? '')
   const [start, setStart] = useState(toLocalInput(ex?.startAt ?? now))
   const [initial] = useState(() => JSON.stringify([name, start]))
   const [showErr, setShowErr] = useState(false)

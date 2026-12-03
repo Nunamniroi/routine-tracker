@@ -1160,6 +1160,37 @@ async def main():
             rec('E-47', 'Цифри-табло (Unbounded) скрізь однакової висоти: витягнуті, як серія «Не роблю»', not bad, bad[:6])
         await case('E-47', 'Цифри-табло', e47)
 
+        # E-48 Архів: архівовану справу можна повернути з історією; порожній «Не роблю» пояснює і підказує
+        async def e48():
+            res = {}
+            ctx, pg = await new(b, 'history')
+            st0 = await state(pg); hid = [h['id'] for h in st0['habits'] if h['name'] == 'Асани'][0]
+            hist0 = sum(1 for d in st0['days'].values() if d['entries'].get(hid, {}).get('done'))
+            await expand(pg); await open_settings(pg, 'Асани', pg.wait_for_timeout)
+            await pg.get_by_role('button', name='Архівувати справу').click(); await pg.wait_for_timeout(600)
+            res['справа зникла з «Сьогодні»'] = await pg.locator('.hrow').filter(has_text='Асани').count() == 0
+            await pg.locator('.page-head .icon-btn').first.click(); await pg.wait_for_timeout(400)
+            row = pg.locator('.list-row').filter(has_text='Асани').filter(has=pg.get_by_role('button', name='Повернути'))
+            res['в «Налаштуваннях» є «Архів» зі справою'] = await pg.get_by_text('АРХІВ', exact=True).count() == 1 and await row.count() == 1
+            await row.get_by_role('button', name='Повернути').click(); await pg.wait_for_timeout(500)
+            st1 = await state(pg)
+            res['повернена: не в архіві, історія та сама'] = (not [h for h in st1['habits'] if h['id'] == hid][0].get('archived')
+                and sum(1 for d in st1['days'].values() if d['entries'].get(hid, {}).get('done')) == hist0)
+            res['в архіві лишилась тільки стара справа'] = await pg.locator('.list-row').filter(has=pg.get_by_role('button', name='Повернути')).count() == 1
+            await pg.go_back(); await pg.wait_for_timeout(300); await expand(pg)
+            res['знову на «Сьогодні»'] = await pg.locator('.hrow').filter(has_text='Асани').count() == 1
+            await ctx.close()
+            ctx, pg = await new(b, 'today', extra="s.abstains = []")
+            await pg.locator('.tab').nth(1).click(); await pg.wait_for_timeout(400)
+            res['порожній «Не роблю»: пояснення'] = await pg.get_by_text('Скільки ти вже без').count() == 1
+            await pg.get_by_role('button', name='Солодке').click(); await pg.wait_for_timeout(400)
+            res['підказка вписує назву'] = await pg.locator('.sheet input').first.input_value() == 'Солодке'
+            await pg.locator('.sheet').get_by_role('button', name='Зберегти').click(); await pg.wait_for_timeout(500)
+            res['після першої звички пояснення зникає'] = await pg.get_by_text('Скільки ти вже без').count() == 0 and await pg.locator('.card.abst').count() == 1
+            await ctx.close()
+            rec('E-48', 'Архів: справу можна повернути з історією; порожній «Не роблю» пояснює і підказує назви', all(res.values()), [k for k, v in res.items() if not v])
+        await case('E-48', 'Архів і порожній «Не роблю»', e48)
+
         await b.close()
 
 asyncio.run(main())

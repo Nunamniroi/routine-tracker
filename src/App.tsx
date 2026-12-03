@@ -20,7 +20,7 @@ export type Overlay =
   | { type: 'day'; key: string }
   | { type: 'settings' }
   | { type: 'habit'; habitId: string | null }
-  | { type: 'abstainEdit'; id: string | null }
+  | { type: 'abstainEdit'; id: string | null; preset?: string }
   | { type: 'relapse'; id: string; past?: boolean; at?: number }
   | { type: 'abstainDay'; id: string; day: number } // day — північ обраного дня (ms)
   | { type: 'pause' }
@@ -179,7 +179,7 @@ function Shell() {
       })} />}
       {top?.type === 'abstainDay' && <AbstainDaySheet id={top.id} day={top.day} onClose={close} onOpen={open} />}
       {top?.type === 'relapse' && <RelapseSheet id={top.id} past={top.past} presetAt={top.at} onClose={close} onToast={(text, undo) => setToast({ text, undo })} />}
-      {top?.type === 'abstainEdit' && <AbstainEdit id={top.id} onClose={close} />}
+      {top?.type === 'abstainEdit' && <AbstainEdit id={top.id} preset={top.preset} onClose={close} />}
       {top?.type === 'pause' && <PauseSheet onClose={close} />}
       {celebrate && <Celebration a={celebrate.a} more={celebrate.more} onClose={() => setCelebrate(null)} />}
       {toast && <Toast text={toast.text} action={toast.undo ? 'Скасувати' : undefined} onAction={toast.undo} onClose={closeToast} />}
