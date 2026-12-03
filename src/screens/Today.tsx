@@ -288,7 +288,7 @@ export function Today({ onOpen }: { onOpen: (o: Overlay) => void }) {
       <div className="page-head">
         <div>
           <div className="muted">{humanDate(today)}</div>
-          <h1>Сьогодні</h1>
+          <h1>Рутина</h1>
           <button className="link small" onClick={() => onOpen({ type: 'day', key: addDays(today, -1) })}><Icon name="edit" size={14} /> Відмітити вчора</button>
         </div>
         <button className="icon-btn" onClick={() => onOpen({ type: 'settings' })} aria-label="Налаштування"><Icon name="gear" size={24} color="var(--muted)" /></button>
@@ -348,7 +348,7 @@ function Empty({ onOpen }: { onOpen: (o: Overlay) => void }) {
   return (
     <div className="page empty">
       <div className="page-head">
-        <h1>Сьогодні</h1>
+        <h1>Рутина</h1>
         <button className="icon-btn" onClick={() => onOpen({ type: 'settings' })} aria-label="Налаштування"><Icon name="gear" size={24} color="var(--muted)" /></button>
       </div>
       <div className="empty-icon"><Icon name="flame" size={64} color="var(--border)" /></div>

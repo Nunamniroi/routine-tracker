@@ -89,12 +89,12 @@ export function AchievementsScreen() {
         <Icon name="trophy" size={40} color="var(--grace)" />
       </div>
       {globalTrack && <TrackCard t={globalTrack} earned={earned} onReset={() => reset(trackKey('global', ''))} />}
-      <Segmented value={tab} onChange={setTab} options={[['habit', 'Справи'], ['abst', 'Не роблю']]} />
+      <Segmented value={tab} onChange={setTab} options={[['habit', 'Справи'], ['abst', 'Звички']]} />
       {list.length
         ? list.map(t => <TrackCard key={t.scope + t.refId} t={t} earned={earned} onReset={() => reset(trackKey(t.scope, t.refId))} />)
         : <div className="muted center pad">{tab === 'habit'
-          ? 'Ще немає справ. Додай справу на екрані «Сьогодні» — першу медаль отримаєш за 1 день поспіль.'
-          : 'Ще немає звичок «не роблю». Додай її у вкладці «Не роблю» — першу медаль отримаєш за добу без зриву.'}</div>}
+          ? 'Ще немає справ. Додай справу на екрані «Рутина» — першу медаль отримаєш за 1 день поспіль.'
+          : 'Ще немає звичок. Додай звичку у вкладці «Звички» — першу медаль отримаєш за добу без зриву.'}</div>}
     </div>
   )
 }

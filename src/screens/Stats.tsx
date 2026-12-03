@@ -15,7 +15,7 @@ export function Stats({ onOpen }: { onOpen: (o: Overlay) => void }) {
   return (
     <div className="page">
       <h1>Статистика</h1>
-      <Segmented value={tab} onChange={setTab} options={[['routine', 'Рутина'], ['abstain', 'Не роблю'], ['mood', 'Самопочуття']]} />
+      <Segmented value={tab} onChange={setTab} options={[['routine', 'Рутина'], ['abstain', 'Звички'], ['mood', 'Самопочуття']]} />
       {tab === 'routine' && <RoutineStats onOpen={onOpen} />}
       {tab === 'abstain' && <AbstainStatsView />}
       {tab === 'mood' && <MoodStats onOpen={onOpen} />}
@@ -145,7 +145,7 @@ function AllHabits({ onOpen }: { onOpen: (o: Overlay) => void }) {
   return (
     <>
       <div className="row-between sub-head"><b>Усі справи</b><span className="muted small">тап — календар справи</span></div>
-      {!hs.length ? <div className="muted center pad">Ще немає справ — додай їх на екрані «Сьогодні».</div> : (
+      {!hs.length ? <div className="muted center pad">Ще немає справ — додай їх на екрані «Рутина».</div> : (
         <div className="card">
           <Segmented value={per} onChange={setPer} options={[['1', 'Сьогодні'], ['7', '7 днів'], ['30', '30 днів']]} />
           <div className="all-pct"><b className="fire">{total != null ? `${total}%` : '—'}</b><span className="muted small">послідовність{per === '1' ? ' сьогодні' : ` за ${per} днів`}</span></div>
@@ -174,7 +174,7 @@ function AllHabits({ onOpen }: { onOpen: (o: Overlay) => void }) {
 function AbstainStatsView() {
   const { state, now } = useStore()
   const list = state.abstains.filter(a => !a.archived)
-  if (!list.length) return <div className="muted center pad">Ще немає звичок «не роблю».</div>
+  if (!list.length) return <div className="muted center pad">Ще немає звичок.</div>
   const all = list.map(a => ({ a, st: abstainStats(a, now) }))
   const thisM = all.reduce((s, x) => s + x.st.relapsesThisMonth, 0)
   const prevM = all.reduce((s, x) => s + x.st.relapsesPrevMonth, 0)
@@ -241,7 +241,7 @@ function MoodStats({ onOpen }: { onOpen: (o: Overlay) => void }) {
             <path d={pts.map((p, k) => `${k ? 'L' : 'M'}${x(p.i)} ${y(p.v)}`).join('')} fill="none" stroke="var(--fire)" strokeWidth="2" strokeLinejoin="round" />
             {pts.map(p => <circle key={p.i} cx={x(p.i)} cy={y(p.v)} r="4" fill={moodColor(p.v)} />)}
           </svg>
-        ) : <div className="muted small pad">Оцінюй день на екрані «Сьогодні» — тут зʼявиться графік.</div>}
+        ) : <div className="muted small pad">Оцінюй день на екрані «Рутина» — тут зʼявиться графік.</div>}
       </div>
       <div className="row-between sub-head"><b>Нотатки</b><span className="muted small">{notes.length ? notes.length : ''}</span></div>
       {notes.length ? <div className="card list">

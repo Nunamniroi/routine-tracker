@@ -556,17 +556,17 @@ async def main():
                 t = await pg.evaluate("document.body.innerText + ' ' + [...document.querySelectorAll('input')].map(i => i.placeholder).join(' ')")
                 for m in bad.finditer(t): found.append((where, t[max(0, m.start() - 20):m.end() + 10].replace('\n', ' ')))
             await scan('Сьогодні')
-            for tab in ['Не роблю', 'Досягнення', 'Статистика']:
+            for tab in ['Звички', 'Досягнення', 'Статистика']:
                 await pg.locator('.tab', has_text=tab).click(); await pg.wait_for_timeout(500); await dismiss(pg); await scan(tab)
-            for seg in ['Не роблю', 'Самопочуття']:
+            for seg in ['Звички', 'Самопочуття']:
                 await pg.locator('.seg-item', has_text=seg).click(); await pg.wait_for_timeout(300); await scan('Статистика/' + seg)
             await pg.locator('.seg-item', has_text='Рутина').click(); await pg.wait_for_timeout(300)
             await pg.locator('.ah-row').first.click(); await pg.wait_for_timeout(400); await scan('Сторінка справи')
             await pg.go_back(); await pg.wait_for_timeout(300)
-            await pg.locator('.tab', has_text='Не роблю').click(); await pg.wait_for_timeout(300)
+            await pg.locator('.tab', has_text='Звички').click(); await pg.wait_for_timeout(300)
             await pg.locator('.card.abst').first.click(); await pg.wait_for_timeout(500); await scan('Не роблю/деталі')
             await pg.go_back(); await pg.wait_for_timeout(300)
-            await pg.locator('.tab', has_text='Сьогодні').click(); await pg.wait_for_timeout(300)
+            await pg.locator('.tab', has_text='Рутина').click(); await pg.wait_for_timeout(300)
             await pg.locator('.page-head .icon-btn').first.click(); await pg.wait_for_timeout(500); await scan('Налаштування')
             await pg.go_back(); await pg.wait_for_timeout(300)
             await pg.locator('.dashed').click(); await pg.wait_for_timeout(400); await scan('Нова справа')
@@ -810,7 +810,7 @@ async def main():
             dots = await pg.evaluate("() => [...document.querySelectorAll('.ah-row .dot.miss')].map(e => getComputedStyle(e).height)")
             res['№13 крапки пропуску — риски'] = all(d == '3px' for d in dots)
             # №18
-            await pg.locator('.tab', has_text='Сьогодні').click(); await pg.wait_for_timeout(300)
+            await pg.locator('.tab', has_text='Рутина').click(); await pg.wait_for_timeout(300)
             await pg.locator('.page-head .icon-btn').first.click(); await pg.wait_for_timeout(400)
             ff = await pg.locator('.group-title').first.evaluate("e => { const c = getComputedStyle(e); return [c.fontFamily.split(',')[0], c.fontSize, c.textTransform] }")
             res['№18 заголовки налаштувань як у формі (шрифт застосунку, 12 px, великими)'] = ff == ['Onest', '12px', 'uppercase']
@@ -946,7 +946,7 @@ async def main():
             st = await state(pg)
             res['№6 після виправлення: 4.5 км і 5:30'] = ent(st, 'h8') == {'done': True, 'value': 4.5} and ent(st, 'h0') == {'done': True, 'value': 330}
             # №8 400 цифр у шторці значення
-            await pg.locator('.tab', has_text='Сьогодні').click(); await pg.wait_for_timeout(400); await expand(pg)
+            await pg.locator('.tab', has_text='Рутина').click(); await pg.wait_for_timeout(400); await expand(pg)
             await pg.locator('.hrow').filter(has_text='Прогулянка').locator('.pill').click(); await pg.wait_for_timeout(400)
             await pg.locator('.sheet input').first.fill('9' * 400); await pg.get_by_role('button', name='Зберегти', exact=True).click(); await pg.wait_for_timeout(400)
             res['№8 400 цифр: «Завелике число», значення 4.5 не змінилось'] = await pg.locator('.sheet .field-error').all_inner_texts() == ['Завелике число'] and ent(await state(pg), 'h8')['value'] == 4.5

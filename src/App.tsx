@@ -119,7 +119,7 @@ function Shell() {
       <div className="page onboarding">
         <div className="empty-icon"><Icon name="flame" size={72} color="var(--fire)" /></div>
         <h1 className="center">Трекер рутини</h1>
-        <p className="muted center">Стріки з пощадою, таймер для практик, «не роблю» і статистика. Усе зберігається на цьому телефоні й працює без інтернету.</p>
+        <p className="muted center">Стріки з пощадою, таймер для практик, лічильники звичок, які кидаєш, і статистика. Усе зберігається на цьому телефоні й працює без інтернету.</p>
         <button className="btn primary" onClick={() => update(s => { s.onboarded = true })}>Почати з нуля</button>
         <button className="btn ghost" onClick={() => update(s => { s.habits = presetHabits(today); s.onboarded = true })}>Спробувати приклад (4 справи)</button>
         <p className="muted small center">Справи потім можна змінити в налаштуваннях.</p>
@@ -151,7 +151,7 @@ function Shell() {
         {tab === 'stats' && <Stats onOpen={open} />}
       </main>
       <nav className="tabbar">
-        {([['today', 'Сьогодні', 'today'], ['abstain', 'Не роблю', 'ban'], ['ach', 'Досягнення', 'trophy'], ['stats', 'Статистика', 'stats']] as const).map(([k, l, ic]) => (
+        {([['today', 'Рутина', 'today'], ['abstain', 'Звички', 'ban'], ['ach', 'Досягнення', 'trophy'], ['stats', 'Статистика', 'stats']] as const).map(([k, l, ic]) => (
           <button key={k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => { setTab(k); setStack([]) }}>
             <Icon name={ic} size={22} color={tab === k ? 'var(--fire)' : 'var(--muted)'} />
             <span>{l}</span>

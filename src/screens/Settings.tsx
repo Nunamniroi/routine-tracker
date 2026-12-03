@@ -97,7 +97,7 @@ export function SettingsScreen({ onClose, onOpen }: { onClose: () => void; onOpe
         <div className="list-row"><Icon name="bell" size={18} color="var(--evening)" /><div className="list-main"><div>Вечір</div><div className="muted small">з цього часу, якщо день ще не зараховано</div></div>
           <input className="input time" type="time" value={st.remindEvening.time} onChange={e => set(x => { x.remindEvening.time = e.target.value })} />
           <Switch on={st.remindEvening.on} onChange={v => set(x => { x.remindEvening.on = v })} /></div>
-        <div className="note small">Нагадування показується банером угорі екрана «Сьогодні».</div>
+        <div className="note small">Нагадування показується банером угорі екрана «Рутина».</div>
       </div>
 
       <div className="group-title">ПРАВИЛА ПОВНОГО ДНЯ</div>
@@ -207,7 +207,7 @@ export function PauseSheet({ onClose }: { onClose: () => void }) {
   const list = [...state.pauses].sort((a, b) => cmpKey(b.from, a.from)).slice(0, 5)
   return (
     <Sheet open onClose={onClose} title={<><Icon name="snow" size={22} color="var(--pause)" /> Пауза</>}>
-      <p className="muted">Ці дні не рахуються ні в плюс, ні в мінус. У календарі — блакитні. «Не роблю» паузу не отримують — лише рутина.</p>
+      <p className="muted">Ці дні не рахуються ні в плюс, ні в мінус. У календарі — блакитні. Звички паузу не отримують — лише рутина.</p>
       <Label>Причина</Label>
       <Chips options={['Хвороба', 'Травма', 'Поїздка', 'Інше']} value={reason} onChange={setReason} color="pause" />
       <div className="row gap">

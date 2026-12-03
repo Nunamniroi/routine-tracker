@@ -178,7 +178,7 @@ export function AbstainScreen({ onOpen }: { onOpen: (o: Overlay) => void }) {
 
   return (
     <div className="page">
-      <h1>Не роблю</h1>
+      <h1>Звички</h1>
       <QuoteRotator />
       <DndContext sensors={sensors} collisionDetection={closestCenter}
         onDragStart={(e: DragStartEvent) => { setActiveId(String(e.active.id)); navigator.vibrate?.(25) }}
@@ -391,11 +391,11 @@ export function AbstainEdit({ id, preset, onClose }: { id: string | null; preset
   const tryClose = async () => { const ok = await leave(); if (ok) onClose(); return ok }
   useEffect(() => { if (!dirty) return; leaveGuard.fn = leave; return () => { leaveGuard.fn = null } })
   return (
-    <Sheet open onClose={tryClose} title={ex ? 'Редагувати' : 'Нова звичка «не роблю»'}>
+    <Sheet open onClose={tryClose} title={ex ? 'Редагувати' : 'Нова звичка'}>
       <Label>Назва</Label>
       <input className={'input' + (showErr && nameErr ? ' invalid' : '')} placeholder="Наприклад, солодке" value={name} onChange={e => setName(e.target.value)} autoFocus={!ex} aria-invalid={!!(showErr && nameErr)} />
       {showErr && nameErr && <div className="field-error" role="alert">{nameErr}</div>}
-      <Label>Не роблю з (можна вказати дату в минулому)</Label>
+      <Label>Без цієї звички з (можна вказати дату в минулому)</Label>
       <input className={'input' + (showErr && dateErr ? ' invalid' : '')} type="datetime-local" value={start} onChange={e => setStart(e.target.value)} aria-invalid={!!(showErr && dateErr)} />
       {showErr && dateErr && <div className="field-error" role="alert">{dateErr}</div>}
       <button className="btn primary" onClick={() => { if (!valid) { setShowErr(true); return } persist(); onClose() }}>Зберегти</button>
