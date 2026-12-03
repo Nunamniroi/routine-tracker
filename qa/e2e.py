@@ -17,8 +17,8 @@ R = []  # (code, title, ok, note)
 ERRS = []
 def rec(code, title, ok, note=''): R.append((code, title, bool(ok), str(note)[:160]))
 
-async def state(pg):
-    return await pg.evaluate("""() => new Promise(r => { const q = indexedDB.open('keyval-store'); q.onsuccess = () => { const g = q.result.transaction('keyval').objectStore('keyval').get('routine-tracker-state-v1'); g.onsuccess = () => r(g.result) } })""")
+async def state(pg, key='routine-tracker-state-v1'):
+    return await pg.evaluate("""(k) => new Promise(r => { const q = indexedDB.open('keyval-store'); q.onsuccess = () => { const g = q.result.transaction('keyval').objectStore('keyval').get(k); g.onsuccess = () => r(g.result) } })""", key)
 def tkey(dt=None, h=4):
     d = (dt or datetime.datetime.now()) - datetime.timedelta(hours=h); return d.strftime('%Y-%m-%d')
 
@@ -1190,6 +1190,40 @@ async def main():
             await ctx.close()
             rec('E-48', 'Архів: справу можна повернути з історією; порожній «Не роблю» пояснює і підказує назви', all(res.values()), [k for k, v in res.items() if not v])
         await case('E-48', 'Архів і порожній «Не роблю»', e48)
+
+        # E-49 Демо-версія …/demo/: окремі дані й назва, гарний приклад, скидання; основні дані не чіпає
+        async def e49():
+            res = {}; DK = 'routine-tracker-demo-v1'
+            ctx, pg = await new(b, 'today')
+            main0 = await state(pg); ls0 = await pg.evaluate("JSON.stringify(Object.entries(localStorage).filter(([k]) => !k.startsWith('demo:')).sort())")
+            await pg.goto(URL + 'demo/'); await pg.wait_for_timeout(1200)
+            res['позначка «Демо» і назва'] = await pg.locator('.demo-chip').count() == 1 and await pg.title() == 'Рутина · Демо'
+            res['свій маніфест (окрема іконка)'] = await pg.evaluate("fetch(document.querySelector('link[rel=manifest]').href).then(r => r.json()).then(j => j.name + '|' + j.start_url + '|' + document.querySelectorAll('link[rel=manifest]').length)") == 'Рутина · Демо|./|1'
+            d0 = await state(pg, DK)
+            res['гарні дані: 6 справ, 3 звички, історія 2+ міс, медалі'] = len(d0['habits']) == 6 and len(d0['abstains']) == 3 and len(d0['days']) >= 60 and len(d0.get('achievements', {})) >= 20
+            res['без салюту привітань'] = await pg.locator('.celebrate').count() == 0
+            res['жодних справ «Масаж…» з основного профілю'] = await pg.get_by_text('Масаж Живота').count() == 0
+            await pg.locator('.hrow').filter(has_text='Медитація').locator('.check').click(); await pg.wait_for_timeout(600)
+            res['відмітка дає нову медаль (21 день)'] = await pg.locator('.celebrate').count() == 1
+            await dismiss(pg)
+            ch = await state(pg, DK); T = tkey()
+            res['у демо можна відмічати'] = ch['days'][T]['entries'].get('d3', {}).get('done') is True
+            await pg.locator('.page-head .icon-btn').first.click(); await pg.wait_for_timeout(400)
+            res['у налаштуваннях — пояснення демо'] = await pg.get_by_text('Це демо-версія').count() == 1
+            await pg.get_by_role('button', name='Скинути демо').click(); await pg.wait_for_timeout(600)
+            rs = await state(pg, DK)
+            res['«Скинути демо» повертає початковий вигляд'] = not rs['days'][T]['entries'].get('d3') and len(rs['habits']) == 6
+            # наступного дня демо оновлюється саме
+            await pg.evaluate("localStorage.setItem('demo-day', '2000-01-01')")
+            await pg.reload(); await pg.wait_for_timeout(1000)
+            res['демо оновлюється щодня'] = len((await state(pg, DK))['habits']) == 6
+            await pg.goto(URL); await pg.wait_for_timeout(1000)
+            res['основна версія без позначки «Демо»'] = await pg.locator('.demo-chip').count() == 0 and await pg.get_by_text('Масаж Живота').count() == 1
+            res['основні дані не змінились'] = json.dumps(await state(pg), sort_keys=True) == json.dumps(main0, sort_keys=True)
+            res['ключі localStorage основної не змінені демо'] = await pg.evaluate("JSON.stringify(Object.entries(localStorage).filter(([k]) => !k.startsWith('demo:')).sort())") == ls0
+            await ctx.close()
+            rec('E-49', 'Демо …/demo/: свої дані, назва й іконка; гарний приклад; скидання; основні дані не змінюються', all(res.values()), [k for k, v in res.items() if not v])
+        await case('E-49', 'Демо-версія', e49)
 
         await b.close()
 

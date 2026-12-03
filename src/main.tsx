@@ -9,6 +9,7 @@ import './styles.css'
 import App from './App'
 import { Crash } from './ui/Crash'
 import { startTypographer } from './lib/typo'
+import { isolateDemoStorage } from './lib/demo'
 
 // Нова версія підтягується у фоні й раніше вмикалась лише з наступного запуску. Якщо оновлення
 // прийшло одразу після старту (до 15 с) — перезапускаємо сторінку, щоб одразу була нова версія.
@@ -23,5 +24,6 @@ if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
   })
 }
 
+isolateDemoStorage()
 startTypographer(document.body)
 createRoot(document.getElementById('root')!).render(<StrictMode><Crash><App /></Crash></StrictMode>)

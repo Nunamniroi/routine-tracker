@@ -1,3 +1,4 @@
+import { DEMO, makeDemoState } from '../lib/demo'
 import { useEffect, useRef, useState } from 'react'
 import { useStore, uid, emptyState, parseBackup } from '../lib/store'
 import { activeHabits, isMandatory, rulesOf, setMandatory } from '../lib/streaks'
@@ -59,6 +60,12 @@ export function SettingsScreen({ onClose, onOpen }: { onClose: () => void; onOpe
 
   return (
     <Screen title="Налаштування" onBack={onClose}>
+      {DEMO && <div className="card demo-note">
+        <div><b>Це демо-версія</b></div>
+        <div className="muted small">Вигадані дані для показу. Твій справжній застосунок і його дані окремо, їх тут не видно. Щодня демо оновлюється саме.</div>
+        <button className="btn ghost" onClick={async () => { if (await ask('Повернути демо до початкового вигляду? Усі зміни в демо зникнуть.')) { replaceState(makeDemoState(Date.now())); showToast('Демо скинуто') } }}>Скинути демо</button>
+      </div>}
+
       <div className="group-title">СПРАВИ</div>
       <div className="card list">
         {activeHabits(state).map((h, i, arr) => (

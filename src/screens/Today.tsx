@@ -1,3 +1,4 @@
+import { DEMO } from '../lib/demo'
 import { useEffect, useRef, useState } from 'react'
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, closestCenter, useDroppable, useSensor, useSensors, type DragEndEvent, type DragOverEvent, type DragStartEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
@@ -287,7 +288,7 @@ export function Today({ onOpen }: { onOpen: (o: Overlay) => void }) {
     <div className="page">
       <div className="page-head">
         <div>
-          <div className="muted">{humanDate(today)}</div>
+          <div className="muted">{humanDate(today)}{DEMO && <span className="demo-chip">Демо</span>}</div>
           <h1>Рутина</h1>
           <button className="link small" onClick={() => onOpen({ type: 'day', key: addDays(today, -1) })}><Icon name="edit" size={14} /> Відмітити вчора</button>
         </div>

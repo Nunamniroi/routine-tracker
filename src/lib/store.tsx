@@ -2,8 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { get, set } from 'idb-keyval'
 import type { Abstain, Entry, Habit, Pause, Settings, State } from './types'
 import { dayKey } from './date'
+import { DEMO, DEMO_DAY_KEY, makeDemoState } from './demo'
 
-export const KEY = 'routine-tracker-state-v1'
+export const KEY = DEMO ? 'routine-tracker-demo-v1' : 'routine-tracker-state-v1' // демо — окреме сховище
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4)
 
@@ -120,7 +121,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (!alive) return
         let b: State | null = null
         try { b = readBackup() } catch { /* немає доступу до localStorage — лишаємо IndexedDB */ }
-        if (b) apply(b)
+        // демо: дані «живі» відносно сьогодні — якщо згенеровано не сьогодні, генеруємо заново
+        let demoFresh = false
+        if (DEMO) { try { demoFresh = localStorage.getItem(DEMO_DAY_KEY) === dayKey(Date.now(), 4) } catch { /* empty */ } }
+        if (DEMO && !demoFresh) { apply(makeDemoState(Date.now())); try { localStorage.setItem(DEMO_DAY_KEY, dayKey(Date.now(), 4)) } catch { /* empty */ } }
+        else if (b) apply(b)
         else if (v) apply(v as State)
         setLoadError(false); setLoaded(true)
       })
