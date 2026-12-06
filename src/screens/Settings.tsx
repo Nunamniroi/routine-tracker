@@ -31,7 +31,7 @@ function toCSV(s: State): string {
       const h = s.habits.find(x => x.id === id)
       if (!h) continue
       const val = e.value == null ? '' : h.kind === 'time' ? (e.value / 60).toFixed(2) : String(e.value)
-      rows.push([k, 'habit', h.name, h.routine, e.done ? '1' : '0', val, h.kind === 'time' ? 'хв' : h.unit ?? '', '', ''])
+      rows.push([k, 'habit', h.name, h.routine, e.done ? '1' : '0', val, h.kind === 'time' ? 'хв' : h.unit ?? '', '', e.note ?? ''])
     }
     if (d.mood || d.note) rows.push([k, 'mood', '', '', '', '', '', String(d.mood ?? ''), d.note ?? ''])
   }

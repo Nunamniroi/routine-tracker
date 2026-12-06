@@ -7,7 +7,7 @@ import { fmtValue, streakLabel } from './Today'
 import type { Overlay } from '../App'
 
 export function ValueSheet({ habitId, dateKey, onClose, onOpen }: { habitId: string; dateKey: string; onClose: () => void; onOpen: (o: Overlay) => void }) {
-  const { state, today, setEntry } = useStore()
+  const { state, today, setEntry, setNote } = useStore()
   const h = state.habits.find(x => x.id === habitId)
   const entry = state.days[dateKey]?.entries[habitId]
   const [text, setText] = useState(() => {
@@ -15,7 +15,16 @@ export function ValueSheet({ habitId, dateKey, onClose, onOpen }: { habitId: str
     return h.kind === 'time' ? fmtDuration(entry.value) : String(entry.value)
   })
   const [showErr, setShowErr] = useState(false)
+  const [note, setNoteText] = useState(entry?.note ?? '')
   if (!h) return null
+  // зберігається одразу, без окремої кнопки; переживає зняття відмітки
+  const comment = (
+    <>
+      <div className="label">Коментар <span className="muted">· необовʼязково</span></div>
+      <textarea className="input sheet-note" rows={2} placeholder="Повтори, самопочуття, травми…" value={note} aria-label="Коментар"
+        onChange={e => { setNoteText(e.target.value); setNote(dateKey, h.id, e.target.value) }} />
+    </>
+  )
   const st = habitStreak(state, h, today)
   const best = bestValue(state, h.id)
   const parsed = h.kind === 'time' ? parseDuration(text) : text.trim() ? Number(text.replace(',', '.')) : null
@@ -34,6 +43,7 @@ export function ValueSheet({ habitId, dateKey, onClose, onOpen }: { habitId: str
         {dateKey !== today && <> · {humanDate(dateKey)}</>}
       </div>
 
+      {h.kind === 'check' && comment}
       {h.kind === 'check' && (
         <button className={'btn ' + (entry?.done ? 'ghost' : 'primary')} onClick={() => { setEntry(dateKey, h.id, entry?.done ? null : { done: true }); onClose() }}>
           {entry?.done ? 'Зняти відмітку' : 'Відмітити ✓'}
@@ -70,6 +80,7 @@ export function ValueSheet({ habitId, dateKey, onClose, onOpen }: { habitId: str
         </>
       )}
 
+      {h.kind !== 'check' && comment}
       {h.kind !== 'check' && !h.valueRequired && !entry?.done && (
         <button className="btn ghost" onClick={() => { setEntry(dateKey, h.id, { done: true }); onClose() }}>Відмітити без цифри</button>
       )}

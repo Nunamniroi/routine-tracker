@@ -1225,6 +1225,49 @@ async def main():
             rec('E-49', 'Демо …/demo/: свої дані, назва й іконка; гарний приклад; скидання; основні дані не змінюються', all(res.values()), [k for k, v in res.items() if not v])
         await case('E-49', 'Демо-версія', e49)
 
+        # E-50 Коментар до справи у вікні значення: зберігається одразу, переживає зняття відмітки, не зараховує справу
+        async def e50():
+            res = {}
+            ctx, pg = await new(b, 'today'); T = tkey()
+            await pg.locator('.hrow').filter(has_text='Прогулянка').locator('.pill').click(); await pg.wait_for_timeout(400)
+            ta = pg.locator('.sheet textarea')
+            res['поле коментаря перед кнопками'] = await ta.count() == 1 and await pg.evaluate("(() => { const t = document.querySelector('.sheet textarea'), b = [...document.querySelectorAll('.sheet button')].find(x => x.textContent.includes('Відмітити без цифри')); return !!b && !!(t.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) })()")
+            await ta.fill('по 12 повторів, коліно ниє'); await pg.wait_for_timeout(300)
+            e = (await state(pg))['days'][T]['entries'].get('h8', {})
+            res['зберігся одразу, справа не зарахована'] = e.get('note') == 'по 12 повторів, коліно ниє' and e.get('done') is False
+            await pg.locator('.sheet input').first.fill('5'); await pg.get_by_text('Зберегти', exact=True).click(); await pg.wait_for_timeout(400)
+            e = (await state(pg))['days'][T]['entries']['h8']
+            res['значення + коментар разом'] = e == {'done': True, 'value': 5, 'note': 'по 12 повторів, коліно ниє'}
+            await dismiss(pg)
+            await pg.locator('.hrow').filter(has_text='Прогулянка').locator('.pill').click(); await pg.wait_for_timeout(400)
+            res['видно при повторному відкритті'] = await pg.locator('.sheet textarea').input_value() == 'по 12 повторів, коліно ниє'
+            await pg.locator('.sheet').get_by_text('Зняти відмітку').click(); await pg.wait_for_timeout(400)
+            e = (await state(pg))['days'][T]['entries'].get('h8', {})
+            res['після зняття відмітки коментар лишився'] = e.get('note') == 'по 12 повторів, коліно ниє' and not e.get('done')
+            await pg.locator('.hrow').filter(has_text='Прогулянка').locator('.check').click(); await pg.wait_for_timeout(400)
+            e = (await state(pg))['days'][T]['entries'].get('h8', {})
+            res['галочка в рядку не стирає коментар'] = e.get('done') is True and e.get('note') == 'по 12 повторів, коліно ниє'
+            await pg.locator('.hrow').filter(has_text='Прогулянка').locator('.pill').click(); await pg.wait_for_timeout(400)
+            await pg.locator('.sheet textarea').fill(''); await pg.wait_for_timeout(300)
+            e = (await state(pg))['days'][T]['entries'].get('h8', {})
+            res['очищене поле прибирає коментар'] = 'note' not in e and e.get('done') is True
+            await ctx.close()
+            # редагування дня: зняти/поставити відмітку й очистити значення — коментар лишається
+            ctx, pg = await new(b, 'today', extra=f"s.days['{T}'] = {{ entries: {{ h8: {{ done: true, value: 3, note: 'коліно' }} }} }}")
+            await pg.locator('.tab', has_text='Статистика').click(); await pg.wait_for_timeout(400)
+            await pg.locator('.cal-cell.today').click(); await pg.wait_for_timeout(500)
+            mini = pg.locator('.mini').filter(has_text='Прогулянка')
+            await mini.locator('input').fill(''); await pg.get_by_role('button', name='Зберегти день').click(); await pg.wait_for_timeout(500)
+            e = (await state(pg))['days'][T]['entries'].get('h8', {})
+            res['день: очищене значення — коментар лишився'] = e == {'done': True, 'note': 'коліно'}
+            await pg.locator('.cal-cell.today').click(); await pg.wait_for_timeout(500)
+            await pg.locator('.mini').filter(has_text='Прогулянка').locator('.check').click(); await pg.get_by_role('button', name='Зберегти день').click(); await pg.wait_for_timeout(500)
+            e = (await state(pg))['days'][T]['entries'].get('h8', {})
+            res['день: знята відмітка — коментар лишився'] = e == {'done': False, 'note': 'коліно'}
+            await ctx.close()
+            rec('E-50', 'Коментар до справи: зберігається одразу, разом зі значенням, переживає зняття відмітки', all(res.values()), [k for k, v in res.items() if not v])
+        await case('E-50', 'Коментар до справи', e50)
+
         await b.close()
 
 asyncio.run(main())

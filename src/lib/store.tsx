@@ -44,6 +44,7 @@ interface Store {
   today: string
   update: (fn: (s: State) => void) => void
   setEntry: (key: string, habitId: string, entry: Entry | null) => void
+  setNote: (key: string, habitId: string, note: string) => void
   upsertHabit: (h: Habit) => void
   upsertAbstain: (a: Abstain) => void
   addPause: (p: Omit<Pause, 'id'>) => void
@@ -72,7 +73,7 @@ const isHabit = (h: unknown) => isObj(h) && isStr(h.id) && isStr(h.name)
     || (h.schedule.type === 'weekdays' && Array.isArray(h.schedule.days) && h.schedule.days.every(isNum))
     || (h.schedule.type === 'perWeek' && isNum(h.schedule.n)))
 const isDay = (d: unknown) => isObj(d) && isObj(d.entries) && optNum(d.mood) && optOf(d.note, isStr)
-  && Object.values(d.entries).every(e => isObj(e) && typeof e.done === 'boolean' && optNum(e.value))
+  && Object.values(d.entries).every(e => isObj(e) && typeof e.done === 'boolean' && optNum(e.value) && optOf(e.note, isStr))
 const isAbstain = (a: unknown) => isObj(a) && isStr(a.id) && isStr(a.name) && isNum(a.startAt) && isNum(a.order)
   && Array.isArray(a.relapses) && a.relapses.every(r => isObj(r) && isNum(r.at) && isNum(r.loggedAt))
 const isPause = (p: unknown) => isObj(p) && isStr(p.id) && isKey(p.from) && isKey(p.to) && isStr(p.reason)
@@ -193,8 +194,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const setEntry = useCallback((key: string, habitId: string, entry: Entry | null) => {
     update(s => {
       s.days[key] ??= { entries: {} }
-      if (entry) s.days[key].entries[habitId] = entry
-      else delete s.days[key].entries[habitId]
+      const es = s.days[key].entries
+      // коментар не губиться, коли відмітку ставлять, знімають чи міняють значення
+      const note = entry && 'note' in entry ? entry.note : es[habitId]?.note
+      if (entry) { const e: Entry = { ...entry }; if (note) e.note = note; else delete e.note; es[habitId] = e }
+      else if (note) es[habitId] = { done: false, note }
+      else delete es[habitId]
+    })
+  }, [update])
+
+  const setNote = useCallback((key: string, habitId: string, note: string) => {
+    update(s => {
+      s.days[key] ??= { entries: {} }
+      const es = s.days[key].entries, p = es[habitId], n = note.trim() ? note : undefined
+      if (p) { if (n) p.note = n; else delete p.note; if (!p.done && !p.note && p.value == null) delete es[habitId] }
+      else if (n) es[habitId] = { done: false, note: n }
     })
   }, [update])
 
@@ -223,7 +237,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const today = dayKey(now, state.settings.dayStartHour)
 
   return (
-    <Ctx.Provider value={{ state, loaded, loadError, saveError, retryLoad, retrySave, now, today, update, setEntry, upsertHabit, upsertAbstain, addPause, replaceState }}>
+    <Ctx.Provider value={{ state, loaded, loadError, saveError, retryLoad, retrySave, now, today, update, setEntry, setNote, upsertHabit, upsertAbstain, addPause, replaceState }}>
       {children}
     </Ctx.Provider>
   )

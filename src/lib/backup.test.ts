@@ -25,6 +25,10 @@ describe('резервна копія', () => {
   it('значення null (Infinity у JSON) не блокує відновлення', () => {
     expect(isValidBackup({ ...good, days: { '2026-11-02': { entries: { h1: { done: true, value: null } } } } })).toBe(true)
   })
+  it('коментар до справи зберігається в копії, зокрема на незробленому дні', () => {
+    expect(isValidBackup({ ...good, days: { '2026-11-02': { entries: { h1: { done: true, value: 300, note: 'по 12 повторів' }, h2: { done: false, note: 'травма' } } } } })).toBe(true)
+    expect(isValidBackup({ ...good, days: { '2026-11-02': { entries: { h1: { done: true, note: 5 } } } } })).toBe(false)
+  })
   const bad: [string, unknown][] = [
     ['days — рядок, abstains — null (зі звіту)', { version: 1, habits: [], days: 'oops', abstains: null }],
     ['days: null', { ...good, days: null }],

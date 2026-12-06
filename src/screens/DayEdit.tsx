@@ -31,7 +31,8 @@ export function DayEdit({ dateKey, onClose }: { dateKey: string; onClose: () => 
 
   const toggle = (h: Habit) => setDraft(d => {
     const e = { ...d.entries }
-    if (e[h.id]?.done) delete e[h.id]; else e[h.id] = { done: true, value: e[h.id]?.value }
+    const note = e[h.id]?.note
+    if (e[h.id]?.done) { if (note) e[h.id] = { done: false, note }; else delete e[h.id] } else e[h.id] = { ...e[h.id], done: true }
     return { ...d, entries: e }
   })
   // QA №6: некоректне значення (abc, 0, секунди > 59) раніше мовчки стирало наявне.
@@ -46,8 +47,8 @@ export function DayEdit({ dateKey, onClose }: { dateKey: string; onClose: () => 
     if (t.trim() && !okVal(v)) return
     setDraft(d => {
       const e = { ...d.entries }
-      if (okVal(v)) e[h.id] = { done: true, value: v }
-      else if (e[h.id]) e[h.id] = { done: e[h.id].done } // поле очистили — значення прибираємо, відмітку лишаємо
+      if (okVal(v)) e[h.id] = { ...e[h.id], done: true, value: v }
+      else if (e[h.id]) { const { value: _, ...rest } = e[h.id]; e[h.id] = rest } // поле очистили — значення прибираємо, відмітку й коментар лишаємо
       return { ...d, entries: e }
     })
   }

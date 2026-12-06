@@ -25,6 +25,7 @@ export interface Habit {
 export interface Entry {
   done: boolean
   value?: number // секунди для 'time'
+  note?: string // необовʼязковий коментар до справи за цей день (повтори, самопочуття, травми…)
 }
 
 export interface DayLog {
