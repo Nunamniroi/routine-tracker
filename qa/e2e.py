@@ -1203,6 +1203,7 @@ async def main():
             res['гарні дані: 6 справ, 3 звички, історія 2+ міс, медалі'] = len(d0['habits']) == 6 and len(d0['abstains']) == 3 and len(d0['days']) >= 60 and len(d0.get('achievements', {})) >= 20
             res['без салюту привітань'] = await pg.locator('.celebrate').count() == 0
             res['жодних справ «Масаж…» з основного профілю'] = await pg.get_by_text('Масаж Живота').count() == 0
+            await expand(pg)  # ранок у демо виконано — після обіду секція згорнута
             await pg.locator('.hrow').filter(has_text='Медитація').locator('.check').click(); await pg.wait_for_timeout(600)
             res['відмітка дає нову медаль (21 день)'] = await pg.locator('.celebrate').count() == 1
             await dismiss(pg)
@@ -1267,6 +1268,28 @@ async def main():
             await ctx.close()
             rec('E-50', 'Коментар до справи: зберігається одразу, разом зі значенням, переживає зняття відмітки', all(res.values()), [k for k, v in res.items() if not v])
         await case('E-50', 'Коментар до справи', e50)
+
+        # E-51 Коментарі в календарі справи: крапки на днях, список (нові зверху), тап відкриває день
+        async def e51():
+            res = {}; T = tkey(); Y = addays(T, -1); Y3 = addays(T, -3)
+            ctx, pg = await new(b, 'today')
+            await expand(pg); await pg.locator('.hrow').filter(has_text='Прогулянка').locator('.hrow-body').click(); await pg.wait_for_timeout(500)
+            res['без коментарів — підказка, де їх додати'] = await pg.get_by_text('Коментар додається у вікні справи').count() == 1
+            await ctx.close()
+            ctx, pg = await new(b, 'today', extra=f"s.days['{T}'] = {{ entries: {{ h8: {{ done: true, value: 5, note: 'сьогодні' }} }} }}; s.days['{Y}'] = {{ entries: {{ h8: {{ done: false, note: 'пропустив — коліно' }} }} }}; s.days['{Y3}'] = {{ entries: {{ h8: {{ done: true, value: 4, note: 'легко' }}, h1: {{ done: true, note: 'чужа справа' }} }} }}")
+            await expand(pg); await pg.locator('.hrow').filter(has_text='Прогулянка').locator('.hrow-body').click(); await pg.wait_for_timeout(500)
+            rows = await pg.locator('.hc-notes .note-row').all_inner_texts()
+            res['список: тільки ця справа, нові зверху, зі значенням'] = len(rows) == 3 and 'сьогодні' in rows[0] and '5 км' in rows[0] and 'не зроблено' in rows[1] and 'легко' in rows[2] and '4 км' in rows[2]
+            on_month = sum(1 for k in (T, Y, Y3) if k[:7] == T[:7])
+            res['крапки на днях з коментарем'] = await pg.locator('.hc-cell.has-note').count() == on_month
+            await pg.locator('.hc-notes .note-row').nth(1).click(); await pg.wait_for_timeout(500)
+            res['тап відкриває той день з коментарем'] = await pg.locator('.sheet textarea').input_value() == 'пропустив — коліно'
+            await pg.locator('.sheet textarea').fill('пропустив — коліно, вже краще'); await pg.wait_for_timeout(300)
+            await pg.go_back(); await pg.wait_for_timeout(500)
+            res['виправлений коментар одразу в списку'] = 'вже краще' in (await pg.locator('.hc-notes .note-row').nth(1).inner_text())
+            await ctx.close()
+            rec('E-51', 'Коментарі в календарі справи: крапки, список нові зверху, тап — редагувати день', all(res.values()), [k for k, v in res.items() if not v])
+        await case('E-51', 'Коментарі в календарі', e51)
 
         await b.close()
 

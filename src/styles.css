@@ -613,3 +613,8 @@ button.list-main::after { inset: -14px 0; }
 .demo-chip { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 700; color: #fff; background: #5B47C8; vertical-align: 1px; }
 .demo-note { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; border: 1.5px solid #5B47C8; }
 .sheet-note { min-height: 64px; font-size: var(--fs-m); }
+/* коментар до справи: крапка під числом у календарі справи */
+.hc-cell { position: relative; }
+.hc-cell.has-note::after { content: ''; position: absolute; bottom: 3px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--text); }
+.hc-cell.done.has-note::after { background: var(--on-accent); }
+.hc-dot.cmt { width: 6px; height: 6px; background: var(--text); align-self: center; }

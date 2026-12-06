@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useStore } from '../lib/store'
 import { bestValue, habitStreak, isMandatory, valuesSeries } from '../lib/streaks'
 import { habitDay, habitRatio, pct } from '../lib/insights'
-import { WD_SHORT, addDays, fmtDuration, fmtKey, monthTitle, plural, weekday } from '../lib/date'
+import { WD_SHORT, addDays, fmtDuration, fmtKey, humanDate, monthTitle, plural, weekday } from '../lib/date'
 import { Icon, Screen } from '../ui/kit'
 import { Flame } from '../ui/Flame'
 import { fmtValue } from './Today'
@@ -28,7 +28,7 @@ export function HabitCal({ habitId, onClose, onOpen }: { habitId: string; onClos
   const lead = weekday(first)
   const cells = Array.from({ length: nDays }, (_, i) => {
     const key = addDays(first, i)
-    return { key, st: habitDay(state, h, key, today), d: i + 1 }
+    return { key, st: habitDay(state, h, key, today), d: i + 1, note: !!state.days[key]?.entries[h.id]?.note }
   })
   const monthDone = cells.filter(c => c.st === 'done').length
   const canNext = fmtKey(new Date(ym.y, ym.m + 1, 1, 12)) <= today
@@ -61,7 +61,7 @@ export function HabitCal({ habitId, onClose, onOpen }: { habitId: string; onClos
           {WD_SHORT.map(w => <div key={w} className="cal-wd">{w}</div>)}
           {Array.from({ length: lead }, (_, i) => <div key={'e' + i} />)}
           {cells.map(c => (
-            <button key={c.key} data-key={c.key} className={`hc-cell ${c.st}${c.key === today ? ' is-today' : ''}`} disabled={c.st === 'future'}
+            <button key={c.key} data-key={c.key} className={`hc-cell ${c.st}${c.key === today ? ' is-today' : ''}${c.note ? ' has-note' : ''}`} disabled={c.st === 'future'}
               onClick={() => onOpen({ type: 'value', habitId: h.id, key: c.key })}>{c.d}</button>
           ))}
         </div>
@@ -70,11 +70,14 @@ export function HabitCal({ habitId, onClose, onOpen }: { habitId: string; onClos
           <span><i className="hc-dot missed" />Пропуск</span>
           <span><i className="hc-dot open" />Сьогодні</span>
           <span><i className="hc-dot paused" />Пауза</span>
+          <span><i className="hc-dot cmt" />Коментар</span>
         </div>
         <div className="muted small">За місяць: {monthDone} {plural(monthDone, ['раз', 'рази', 'разів'])}. Тапни по дню, щоб відмітити або зняти.</div>
       </div>
 
       {h.kind !== 'check' && <ValuesCard habitId={h.id} />}
+
+      <NotesCard habitId={h.id} onOpen={onOpen} />
 
       <div className="note small">Один пропуск поспіль стрік не ламає, два — обнуляють. Дні поза розкладом і паузи не рахуються.</div>
     </Screen>
@@ -98,5 +101,32 @@ function ValuesCard({ habitId }: { habitId: string }) {
       </div>
       <div className="muted small">середнє {avg != null ? fmtValue(h, avg) : '—'} · всього {h.kind === 'time' ? fmtDuration(sum) : fmtValue(h, sum)}</div>
     </div>
+  )
+}
+
+/** Усі коментарі до справи, нові зверху. Тап — відкрити той день (дописати чи виправити). */
+function NotesCard({ habitId, onOpen }: { habitId: string; onOpen: (o: Overlay) => void }) {
+  const { state } = useStore()
+  const h = state.habits.find(x => x.id === habitId)!
+  const [showAll, setShowAll] = useState(false)
+  const notes = Object.entries(state.days)
+    .map(([k, d]) => [k, d.entries[habitId]] as const)
+    .filter(([, e]) => e?.note?.trim())
+    .sort((a, b) => (a[0] < b[0] ? 1 : -1))
+  return (
+    <>
+      <div className="row-between sub-head"><b>Коментарі</b><span className="muted small">{notes.length || ''}</span></div>
+      {notes.length ? <div className="card list hc-notes">
+        {(showAll ? notes : notes.slice(0, 10)).map(([k, e]) => (
+          <button className="list-row note-row" key={k} onClick={() => onOpen({ type: 'value', habitId, key: k })}>
+            <div className="list-main">
+              <div className="muted small">{humanDate(k)}{' · '}{e!.done ? (e!.value != null ? fmtValue(h, e!.value) : 'зроблено') : 'не зроблено'}</div>
+              <div className="note-text">{e!.note}</div>
+            </div>
+          </button>
+        ))}
+        {!showAll && notes.length > 10 && <button className="link small" onClick={() => setShowAll(true)}>Показати всі ({notes.length})</button>}
+      </div> : <div className="muted small pad">Коментар додається у вікні справи: тапни по дню в календарі чи по значенню на «Рутині».</div>}
+    </>
   )
 }
