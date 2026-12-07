@@ -1,7 +1,7 @@
 // Перерви окремої справи (архів чи вручну): дні не рахуються ні в плюс, ні в мінус (запит 7 грудня)
 import { describe, expect, it } from 'vitest'
 import type { Habit, State } from './types'
-import { dayStatus, habitStreak, onBreak } from './streaks'
+import { dayStatus, habitDots, habitStreak, onBreak } from './streaks'
 import { habitDay, habitRatio } from './insights'
 import { addDays } from './date'
 
@@ -51,5 +51,9 @@ describe('перерва справи', () => {
     const s = mk([a]); for (const k of ['2026-10-27', '2026-10-29', '2026-11-03', '2026-11-05']) { s.days[k] = { entries: { a: { done: true } } } }
     expect(habitStreak(s, a, T).count).toBe(2)
     expect(habitStreak(s, { ...a, breaks: undefined }, T).count).toBe(0)
+  })
+  it('крапки в статистиці: перерва — окремо, зроблене на перерві — зроблено', () => {
+    const a = habit('a', 'morning', { breaks: [{ from: addDays(T, -5), to: addDays(T, -2) }] }); const s = mk([a]); done(s, 'a', 0, 3, 6)
+    expect(habitDots(s, a, T, 7)).toEqual(['done', 'break', 'break', 'done', 'break', 'grace', 'done'])
   })
 })

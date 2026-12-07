@@ -165,6 +165,7 @@ function AllHabits({ onOpen }: { onOpen: (o: Overlay) => void }) {
               )
             })}
           </div>
+          {rows.some(r => r.dots.includes('break')) && <div className="legend"><span><i className="dot break" />Перерва — не рахується</span></div>}
         </div>
       )}
     </>

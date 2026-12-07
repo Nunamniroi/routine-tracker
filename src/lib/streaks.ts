@@ -156,7 +156,7 @@ function perWeekStreak(state: State, h: Habit, today: string): HabitStreak {
 }
 
 /** Стан справи за останні N днів для «крапочок»: done | grace (1-й пропуск) | miss (2-й поспіль) | off | today */
-export type Dot = 'done' | 'grace' | 'miss' | 'off' | 'today'
+export type Dot = 'done' | 'grace' | 'miss' | 'off' | 'today' | 'break'
 export function habitDots(state: State, h: Habit, today: string, n = 14): Dot[] {
   const start = addDays(today, -(n - 1))
   // рахуємо послідовні пропуски, починаючи трохи раніше, щоб правильно визначити перший пропуск
@@ -164,7 +164,9 @@ export function habitDots(state: State, h: Habit, today: string, n = 14): Dot[] 
   const out: Dot[] = []
   for (let key = addDays(start, -14); cmpKey(key, today) <= 0; key = addDays(key, 1)) {
     let dot: Dot
-    if (isPaused(state, key) || !isScheduled(h, key) || h.schedule.type === 'perWeek') {
+    if (onBreak(h, key) && !isDone(state, h.id, key)) {
+      dot = 'break' // перерва справи — не пропуск і не «поза розкладом»
+    } else if (isPaused(state, key) || !isScheduled(h, key) || h.schedule.type === 'perWeek') {
       dot = isDone(state, h.id, key) ? 'done' : 'off'
     } else if (isDone(state, h.id, key)) {
       misses = 0

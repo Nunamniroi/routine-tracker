@@ -623,3 +623,5 @@ button.list-main::after { inset: -14px 0; }
 .hc-dot.break { background: none; outline: 1.5px dashed var(--muted); outline-offset: -1.5px; }
 .hf-break-dates > .grow { min-width: 0; flex: 1 1 0; }
 .hf-break-dates input { width: 100%; min-width: 0; box-sizing: border-box; }
+/* перерва справи в крапках статистики: порожнє сіре кільце (не пропуск і не «поза розкладом») */
+.dot.break { background: none; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--muted) 65%, transparent); }
