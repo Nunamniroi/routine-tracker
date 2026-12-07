@@ -1291,6 +1291,49 @@ async def main():
             rec('E-51', 'Коментарі в календарі справи: крапки, список нові зверху, тап — редагувати день', all(res.values()), [k for k, v in res.items() if not v])
         await case('E-51', 'Коментарі в календарі', e51)
 
+        # E-52 Перерва справи: додати вручну (стрік і календар), архів → повернення
+        async def e52():
+            res = {}; T = tkey()
+            seed = f"s.habits.find(h => h.id === 'h8').createdAt = '{addays(T, -20)}'; " + ' '.join(f"(s.days['{addays(T, -o)}'] ??= {{ entries: {{}} }}).entries.h8 = {{ done: true }};" for o in (1, 2, 9, 10, 11, 12))
+            ctx, pg = await new(b, 'today', extra=seed)
+            await expand(pg); await pg.locator('.hrow').filter(has_text='Прогулянка').locator('.hrow-body').click(); await pg.wait_for_timeout(500)
+            num = lambda: pg.locator('.hc-top .hc-num.fire .num').inner_text()
+            res['без перерви стрік 2'] = await num() == '2'
+            await pg.locator('.topbar-right').get_by_role('button', name='Налаштування справи').click(); await pg.wait_for_timeout(500)
+            await pg.get_by_text('+ Додати перерву').click()
+            d = pg.locator('input[type=date]')
+            n = await d.count()
+            await d.nth(n - 2).fill(addays(T, -8)); await d.nth(n - 1).fill(addays(T, -3))
+            await pg.get_by_role('button', name='Додати 6 днів').click(); await pg.wait_for_timeout(300)
+            res['перерва в списку'] = await pg.get_by_role('button', name='Видалити перерву').count() == 1
+            await pg.get_by_role('button', name='Зберегти', exact=True).click(); await pg.wait_for_timeout(600)
+            await dismiss(pg)  # стрік відновився — може вискочити медаль
+            h8 = next(h for h in (await state(pg))['habits'] if h['id'] == 'h8')
+            res['збережено в даних'] = h8.get('breaks') == [{'from': addays(T, -8), 'to': addays(T, -3)}]
+            res['стрік тягнеться через перерву: 6'] = await num() == '6'
+            in_month = sum(1 for o in range(3, 9) if addays(T, -o)[:7] == T[:7])
+            res['у календарі дні перерви позначені'] = await pg.locator('.hc-cell.break').count() == in_month and (in_month == 0 or await pg.get_by_text('Перерва', exact=True).count() >= 1)
+            # архів і повернення в той самий день — зайвої перерви не лишається
+            await pg.locator('.topbar-right').get_by_role('button', name='Налаштування справи').click(); await pg.wait_for_timeout(500)
+            await pg.get_by_role('button', name='Архівувати справу').click(); await pg.wait_for_timeout(500)
+            h8 = next(h for h in (await state(pg))['habits'] if h['id'] == 'h8')
+            res['архів відкриває перерву'] = h8.get('archived') is True and {'from': T} in h8.get('breaks', [])
+            await pg.goto(URL); await pg.wait_for_timeout(800)
+            await pg.locator('.page-head .icon-btn').first.click(); await pg.wait_for_timeout(500)
+            await pg.locator('.list-row').filter(has_text='Прогулянка').get_by_role('button', name='Повернути').click(); await pg.wait_for_timeout(400)
+            h8 = next(h for h in (await state(pg))['habits'] if h['id'] == 'h8')
+            res['повернення того ж дня — перерви архіву немає'] = not h8.get('archived') and h8.get('breaks') == [{'from': addays(T, -8), 'to': addays(T, -3)}]
+            await ctx.close()
+            # повернення після кількох днів в архіві — перерва закрита вчорашнім днем
+            ctx, pg = await new(b, 'today', extra=f"const h = s.habits.find(h => h.id === 'h8'); h.archived = true; h.breaks = [{{ from: '{addays(T, -4)}' }}]")
+            await pg.locator('.page-head .icon-btn').first.click(); await pg.wait_for_timeout(500)
+            await pg.locator('.list-row').filter(has_text='Прогулянка').get_by_role('button', name='Повернути').click(); await pg.wait_for_timeout(400)
+            h8 = next(h for h in (await state(pg))['habits'] if h['id'] == 'h8')
+            res['повернення: перерва до вчора'] = h8.get('breaks') == [{'from': addays(T, -4), 'to': addays(T, -1)}]
+            await ctx.close()
+            rec('E-52', 'Перерва справи: вручну (стрік, календар), архів відкриває, повернення закриває', all(res.values()), [k for k, v in res.items() if not v])
+        await case('E-52', 'Перерва справи', e52)
+
         await b.close()
 
 asyncio.run(main())

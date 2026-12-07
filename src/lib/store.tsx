@@ -69,6 +69,7 @@ const optOf = (x: unknown, ok: (v: unknown) => boolean) => x === undefined || ok
 const isHabit = (h: unknown) => isObj(h) && isStr(h.id) && isStr(h.name)
   && (h.routine === 'morning' || h.routine === 'evening') && (h.kind === 'check' || h.kind === 'time' || h.kind === 'number')
   && isKey(h.createdAt) && isNum(h.order) && optNum(h.goal) && optOf(h.unit, isStr)
+  && optOf(h.breaks, (bs: unknown) => Array.isArray(bs) && bs.every(b => isObj(b) && isKey(b.from) && optOf(b.to, isKey)))
   && isObj(h.schedule) && (h.schedule.type === 'daily'
     || (h.schedule.type === 'weekdays' && Array.isArray(h.schedule.days) && h.schedule.days.every(isNum))
     || (h.schedule.type === 'perWeek' && isNum(h.schedule.n)))

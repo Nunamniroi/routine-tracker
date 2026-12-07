@@ -29,6 +29,12 @@ describe('резервна копія', () => {
     expect(isValidBackup({ ...good, days: { '2026-11-02': { entries: { h1: { done: true, value: 300, note: 'по 12 повторів' }, h2: { done: false, note: 'травма' } } } } })).toBe(true)
     expect(isValidBackup({ ...good, days: { '2026-11-02': { entries: { h1: { done: true, note: 5 } } } } })).toBe(false)
   })
+  it('перерви справи зберігаються в копії; зламані — ні', () => {
+    const h = (breaks: unknown) => ({ ...good, habits: [{ ...good.habits[0], breaks }] })
+    expect(isValidBackup(h([{ from: '2026-11-01', to: '2026-11-10' }, { from: '2026-12-01' }]))).toBe(true)
+    expect(isValidBackup(h([{ from: 'вчора' }]))).toBe(false)
+    expect(isValidBackup(h('так'))).toBe(false)
+  })
   const bad: [string, unknown][] = [
     ['days — рядок, abstains — null (зі звіту)', { version: 1, habits: [], days: 'oops', abstains: null }],
     ['days: null', { ...good, days: null }],

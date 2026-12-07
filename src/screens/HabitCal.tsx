@@ -70,6 +70,7 @@ export function HabitCal({ habitId, onClose, onOpen }: { habitId: string; onClos
           <span><i className="hc-dot missed" />Пропуск</span>
           <span><i className="hc-dot open" />Сьогодні</span>
           <span><i className="hc-dot paused" />Пауза</span>
+          {!!h.breaks?.length && <span><i className="hc-dot break" />Перерва</span>}
           <span><i className="hc-dot cmt" />Коментар</span>
         </div>
         <div className="muted small">За місяць: {monthDone} {plural(monthDone, ['раз', 'рази', 'разів'])}. Тапни по дню, щоб відмітити або зняти.</div>
@@ -79,7 +80,7 @@ export function HabitCal({ habitId, onClose, onOpen }: { habitId: string; onClos
 
       <NotesCard habitId={h.id} onOpen={onOpen} />
 
-      <div className="note small">Один пропуск поспіль стрік не ламає, два — обнуляють. Дні поза розкладом і паузи не рахуються.</div>
+      <div className="note small">Один пропуск поспіль стрік не ламає, два — обнуляють. Дні поза розкладом, паузи й перерви справи не рахуються.</div>
     </Screen>
   )
 }

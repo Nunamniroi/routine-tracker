@@ -15,9 +15,16 @@ export function activeHabits(state: State): Habit[] {
   return state.habits.filter(h => !h.archived).sort((a, b) => a.order - b.order)
 }
 
-/** Чи має справа бути виконана цього дня (для perWeek — будь-який день підходить, але пропуском не вважається). */
+/** Чи справа на перерві цього дня (архів або перерва, додана вручну) */
+export function onBreak(h: Habit, key: string): boolean {
+  return !!h.breaks?.some(b => cmpKey(key, b.from) >= 0 && (!b.to || cmpKey(key, b.to) <= 0))
+}
+
+/** Чи має справа бути виконана цього дня (для perWeek — будь-який день підходить, але пропуском не вважається).
+ *  Дні перерви — не заплановані: не рахуються ні в стрік, ні у %, ні у вимоги дня. */
 export function isScheduled(h: Habit, key: string): boolean {
   if (cmpKey(key, h.createdAt) < 0) return false
+  if (onBreak(h, key)) return false
   const s = h.schedule
   if (s.type === 'daily') return true
   if (s.type === 'weekdays') {
@@ -41,6 +48,12 @@ export interface HabitStreak {
 }
 
 const MAX_BACK = 3660
+
+/** Тиждень «N разів», у якому була перерва, — не пропуск (якщо не виконано — просто не рахується) */
+function weekHasBreak(h: Habit, wStart: string): boolean {
+  for (let i = 0; i < 7; i++) if (onBreak(h, addDays(wStart, i))) return true
+  return false
+}
 
 function weeksMet(state: State, h: Habit, wStart: string): number {
   let n = 0
@@ -115,6 +128,8 @@ function perWeekStreak(state: State, h: Habit, today: string): HabitStreak {
     if (met) {
       count++
       misses = 0
+    } else if (weekHasBreak(h, w)) {
+      continue
     } else if (w !== curWeek) {
       misses++
       if (misses >= 2) break
@@ -129,6 +144,8 @@ function perWeekStreak(state: State, h: Habit, today: string): HabitStreak {
       run++
       m = 0
       best = Math.max(best, run)
+    } else if (weekHasBreak(h, w)) {
+      continue
     } else if (w !== curWeek) {
       m++
       if (m >= 2) run = 0

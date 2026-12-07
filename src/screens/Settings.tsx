@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useStore, uid, emptyState, parseBackup } from '../lib/store'
 import { activeHabits, isMandatory, rulesOf, setMandatory } from '../lib/streaks'
 import { addDays, cmpKey, humanDate, diffDays, plural, DAYS } from '../lib/date'
-import type { Habit, HabitKind, Routine, State, TimerMode } from '../lib/types'
+import type { Habit, HabitBreak, HabitKind, Routine, State, TimerMode } from '../lib/types'
 import { Chips, DurationInput, Icon, Label, Screen, Segmented, Sheet, Stepper, Switch, parseDuration, showToast } from '../ui/kit'
 import { ask, askLeave, inform, leaveGuard } from '../ui/confirm'
 import { fmtDuration } from '../lib/date'
@@ -87,7 +87,13 @@ export function SettingsScreen({ onClose, onOpen }: { onClose: () => void; onOpe
               <Icon name={h.routine === 'morning' ? 'sun' : 'moon'} size={18} color="var(--muted)" />
               <div className="list-main muted">{h.name}</div>
               <button className="btn-outline accent" onClick={() => {
-                update(s => { s.habits.find(x => x.id === h.id)!.archived = false })
+                update(s => {
+                  const x = s.habits.find(y => y.id === h.id)!
+                  x.archived = false
+                  // закриваємо перерву архіву: вона тривала до вчора (повернули й архівували в один день — перерви не було)
+                  const open = x.breaks?.find(b => !b.to)
+                  if (open) { const to = addDays(today, -1); if (cmpKey(to, open.from) < 0) x.breaks = x.breaks!.filter(b => b !== open); else open.to = to }
+                })
                 showToast(`«${h.name}» повернено в ${h.routine === 'morning' ? 'ранок' : 'вечір'}`)
               }}>Повернути</button>
             </div>
@@ -240,6 +246,38 @@ export function PauseSheet({ onClose }: { onClose: () => void }) {
   )
 }
 
+/** Перерви однієї справи: дні не рахуються ні в плюс, ні в мінус (як пауза, але лише для цієї справи) */
+function Breaks({ h, onChange }: { h: Habit; onChange: (b: HabitBreak[]) => void }) {
+  const { today } = useStore()
+  const list = [...(h.breaks ?? [])].sort((a, b) => cmpKey(b.from, a.from))
+  const [form, setForm] = useState<{ from: string; to: string } | null>(null)
+  const n = form ? diffDays(form.to, form.from) + 1 : 0
+  const err = !form ? '' : !form.from || !form.to || isNaN(n) ? 'Обери обидві дати' : n < 1 ? 'Дата «По» не може бути раніше за «З»' : ''
+  return <>
+    <Sec title="Перерви" />
+    <div className="hf-hint">Дні перерви не рахуються ні в плюс, ні в мінус: стрік і % не страждають. Як пауза, але лише для цієї справи. Поки справа в архіві, перерва записується сама.</div>
+    {list.map(b => (
+      <div className="hf-row" key={b.from + (b.to ?? '')}>
+        <div className="list-main">{humanDate(b.from, false)} – {b.to ? humanDate(b.to, false) : 'досі'}</div>
+        <button className="icon-btn sm" aria-label="Видалити перерву" onClick={() => onChange((h.breaks ?? []).filter(x => x !== b))}><Icon name="trash" size={18} color="var(--muted)" /></button>
+      </div>
+    ))}
+    {form ? <>
+      <div className="row gap hf-break-dates">
+        <div className="grow"><Label>З</Label><input className="input hf-field" type="date" value={form.from} onChange={e => setForm({ ...form, from: e.target.value })} /></div>
+        <div className="grow"><Label>По</Label><input className="input hf-field" type="date" value={form.to} onChange={e => setForm({ ...form, to: e.target.value })} /></div>
+      </div>
+      {err && <div className="field-error" role="alert">{err}</div>}
+      <div className="row gap">
+        <button className="btn ghost grow" onClick={() => setForm(null)}>Скасувати</button>
+        <button className="btn primary grow" disabled={!!err} onClick={() => { onChange([...(h.breaks ?? []), { from: form.from, to: form.to }]); setForm(null) }}>
+          {err ? 'Додати' : <>Додати {n} {plural(n, DAYS)}</>}
+        </button>
+      </div>
+    </> : <button className="link small hf-link" onClick={() => setForm({ from: addDays(today, -7), to: addDays(today, -1) })}>+ Додати перерву</button>}
+  </>
+}
+
 function Sec({ title }: { title: string }) {
   return <div className="hf-sec"><span>{title}</span><i /></div>
 }
@@ -361,9 +399,11 @@ export function HabitEdit({ habitId, onClose }: { habitId: string | null; onClos
         <input className="input hf-field hf-date" type="date" value={h.createdAt} onChange={e => e.target.value && p({ createdAt: e.target.value })} />
         <div className="hf-hint">Статистика рахується з цього дня. Можна обрати майбутню дату — справа зʼявиться тоді.</div>
 
+        {ex && <Breaks h={h} onChange={breaks => p({ breaks: breaks.length ? breaks : undefined })} />}
+
         <button className="btn primary hf-save" onClick={save}>{ex ? 'Зберегти' : 'Додати справу'}</button>
         {ex && <button className="btn ghost danger" onClick={async () => {
-          if (await ask(`Архівувати «${ex.name}»? Справа зникне зі списку, а історія збережеться. Повернути можна в Налаштуваннях → Архів.`)) { update(s => { s.habits.find(x => x.id === ex.id)!.archived = true; setMandatory(s, ex.id, false, today) }); onClose() }
+          if (await ask(`Архівувати «${ex.name}»? Справа зникне зі списку, а історія збережеться. Повернути можна в Налаштуваннях → Архів.`)) { update(s => { const x = s.habits.find(y => y.id === ex.id)!; x.archived = true; if (!x.breaks?.some(b => !b.to)) x.breaks = [...(x.breaks ?? []), { from: today }]; setMandatory(s, ex.id, false, today) }); onClose() }
         }}>Архівувати справу</button>}
       </div>
     </Screen>

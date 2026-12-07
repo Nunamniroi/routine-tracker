@@ -19,8 +19,12 @@ export interface Habit {
   schedule: Schedule
   createdAt: string // dayKey
   archived?: boolean
+  /** Перерви справи (архів чи вручну): ці дні не рахуються ні в плюс, ні в мінус. to відсутнє — перерва триває (справа в архіві) */
+  breaks?: HabitBreak[]
   order: number
 }
+
+export interface HabitBreak { from: string; to?: string }
 
 export interface Entry {
   done: boolean

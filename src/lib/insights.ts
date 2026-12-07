@@ -1,16 +1,17 @@
 // Статистика по справах: стан дня справи, послідовність (%), «коротко», підсумок року.
 import type { Habit, State } from './types'
-import { activeHabits, habitStreak, isDone, isPaused, isScheduled } from './streaks'
+import { activeHabits, habitStreak, isDone, isPaused, isScheduled, onBreak } from './streaks'
 import { addDays, cmpKey, fmtKey } from './date'
 
 /** Стан справи в конкретний день (для календаря справи) */
-export type HabitDay = 'done' | 'missed' | 'open' | 'off' | 'paused' | 'before' | 'future'
+export type HabitDay = 'done' | 'missed' | 'open' | 'off' | 'paused' | 'break' | 'before' | 'future'
 
 export function habitDay(state: State, h: Habit, key: string, today: string): HabitDay {
   if (cmpKey(key, today) > 0) return 'future'
   if (cmpKey(key, h.createdAt) < 0) return isDone(state, h.id, key) ? 'done' : 'before'
   if (isDone(state, h.id, key)) return 'done'
   if (isPaused(state, key)) return 'paused'
+  if (onBreak(h, key)) return 'break'
   if (h.schedule.type === 'perWeek' || !isScheduled(h, key)) return 'off'
   if (key === today) return 'open'
   return 'missed'
@@ -33,7 +34,7 @@ export function habitRatio(state: State, h: Habit, from: string, to: string, tod
     let days = 0
     let n = 0
     for (let k = start; cmpKey(k, end) <= 0; k = addDays(k, 1)) {
-      if (isPaused(state, k)) continue
+      if (isPaused(state, k) || onBreak(h, k)) continue
       const d = isDone(state, h.id, k)
       if (d) n++
       if (k !== today || d) days++

@@ -618,3 +618,8 @@ button.list-main::after { inset: -14px 0; }
 .hc-cell.has-note::after { content: ''; position: absolute; bottom: 3px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--text); }
 .hc-cell.done.has-note::after { background: var(--on-accent); }
 .hc-dot.cmt { width: 6px; height: 6px; background: var(--text); align-self: center; }
+/* перерва однієї справи (архів чи вручну): не рахується — сіра пунктирна рамка, на відміну від блакитної паузи дня */
+.hc-cell.break { background: none; color: var(--muted); font-weight: 400; outline: 1.5px dashed color-mix(in srgb, var(--muted) 70%, transparent); outline-offset: -2px; }
+.hc-dot.break { background: none; outline: 1.5px dashed var(--muted); outline-offset: -1.5px; }
+.hf-break-dates > .grow { min-width: 0; flex: 1 1 0; }
+.hf-break-dates input { width: 100%; min-width: 0; box-sizing: border-box; }
