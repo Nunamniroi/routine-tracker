@@ -96,7 +96,7 @@ function Clean({ a, now }: { a: A; now: number }) {
   return (
     <div className="abst-clean" aria-label={`Чистих днів: ${clean} з ${total}`}>
       <span className="clean-num">{clean}<span className="muted">/{total}</span></span>
-      <span className="muted small">чистих днів</span>
+      <span className="muted small">{total >= 30 ? 'чистих за 30 днів' : 'чистих з початку'}</span>
     </div>
   )
 }
@@ -221,6 +221,13 @@ export function AbstainDetail({ id, onClose, onOpen }: { id: string; onClose: ()
   const relCount = (d: Date) => a.relapses.filter(r => { const x = new Date(r.at); return x.getFullYear() === d.getFullYear() && x.getMonth() === d.getMonth() && x.getDate() === d.getDate() }).length
   const startDay = new Date(a.startAt); startDay.setHours(0, 0, 0, 0)
   const todayD = new Date(now); todayD.setHours(0, 0, 0, 0)
+  // підсумок місяця в календарі: лише дні від початку звички до сьогодні
+  let mTotal = 0, mClean = 0, mRel = 0
+  for (let i = 1; i <= nDays; i++) {
+    const d = new Date(ym.y, ym.m, i)
+    if (d < startDay || d > todayD) continue
+    const n = relCount(d); mTotal++; mRel += n; if (!n) mClean++
+  }
   // серії
   const bounds = [a.startAt, ...[...a.relapses].map(r => r.at).sort((x, y) => x - y), now]
   const series = bounds.slice(1).map((b, i) => b - bounds[i])
@@ -268,6 +275,10 @@ export function AbstainDetail({ id, onClose, onOpen }: { id: string; onClose: ()
           })}
         </div>
         <div className="legend"><span><i className="dot full" />Без зриву</span><span><i className="dot empty" />Зрив</span><span><i className="dot today" />Сьогодні</span></div>
+        {mTotal > 0 && <div className="abst-month">
+          <div><b className="num">{mClean}<span className="muted">/{mTotal}</span></b><span className="muted small">чистих днів за місяць</span></div>
+          <div><b className="num">{mRel}</b><span className="muted small">{plural(mRel, ['зрив', 'зриви', 'зривів'])}</span></div>
+        </div>}
         <div className="muted small">Тапни по дню, щоб додати чи прибрати зрив.</div>
       </div>
       {series.length > 1 && maxS >= day && (

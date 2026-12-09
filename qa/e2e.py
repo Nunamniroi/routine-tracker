@@ -1334,6 +1334,37 @@ async def main():
             rec('E-52', 'Перерва справи: вручну (стрік, календар), архів відкриває, повернення закриває', all(res.values()), [k for k, v in res.items() if not v])
         await case('E-52', 'Перерва справи', e52)
 
+        # E-53 Звичка: підсумок чистих днів і зривів за місяць під календарем, стрілками — інший місяць
+        async def e53():
+            res = {}
+            # початок 45 днів тому; зриви: 2 дні тому (двічі в один день) і 40 днів тому
+            js = """const D = 86400000, at = (d, h) => { const x = new Date(Date.now() - d * D); x.setHours(h, 0, 0, 0); return x.getTime() };
+              s.abstains = [{ id: 'ab1', name: 'Солодке', startAt: at(45, 9), order: 0, relapses: [{ at: at(2, 20), loggedAt: at(2, 20) }, { at: at(2, 22), loggedAt: at(2, 22) }, { at: at(40, 20), loggedAt: at(40, 20) }] }];"""
+            ctx, pg = await new(b, 'today', extra=js)
+            exp = await pg.evaluate("""() => { const D = 86400000, t = new Date(); t.setHours(0,0,0,0)
+              const st = new Date(Date.now() - 45 * D); st.setHours(0,0,0,0)
+              const r2 = new Date(Date.now() - 2 * D), r40 = new Date(Date.now() - 40 * D)
+              const calc = (y, m) => { let tot = 0, cl = 0, rel = 0; const n = new Date(y, m + 1, 0).getDate()
+                for (let i = 1; i <= n; i++) { const d = new Date(y, m, i); if (d < st || d > t) continue; tot++
+                  const k = [r2, r2, r40].filter(r => r.getFullYear() === y && r.getMonth() === m && r.getDate() === i).length; rel += k; if (!k) cl++ }
+                return cl + '/' + tot + '|' + rel }
+              const p = new Date(t.getFullYear(), t.getMonth() - 1, 1)
+              return [calc(t.getFullYear(), t.getMonth()), calc(p.getFullYear(), p.getMonth())] }""")
+            await pg.locator('.tab', has_text='Звички').click(); await pg.wait_for_timeout(400)
+            await pg.locator('.abst-card, .card').filter(has_text='Солодке').first.locator('.abst-name, b, .ell').first.click(); await pg.wait_for_timeout(600)
+            got = lambda: pg.evaluate("(() => { const b = document.querySelectorAll('.abst-month b'); return b.length ? b[0].textContent + '|' + b[1].textContent : '' })()")
+            res['цей місяць'] = await got() == exp[0]
+            await pg.get_by_role('button', name='Попередній місяць').click(); await pg.wait_for_timeout(300)
+            res['попередній місяць'] = await got() == exp[1]
+            for _ in range(3): await pg.get_by_role('button', name='Попередній місяць').click()
+            await pg.wait_for_timeout(300)
+            res['до початку звички — підсумку немає'] = await pg.locator('.abst-month').count() == 0
+            await pg.goto(URL); await pg.wait_for_timeout(600); await pg.locator('.tab', has_text='Звички').click(); await pg.wait_for_timeout(400)
+            res['на картці видно період'] = await pg.get_by_text('чистих за 30 днів').count() >= 1
+            await ctx.close()
+            rec('E-53', 'Звичка: чисті дні й зриви за обраний місяць; підпис періоду на картці', all(res.values()), [k for k, v in res.items() if not v] + [str(exp)])
+        await case('E-53', 'Чисті дні за місяць', e53)
+
         await b.close()
 
 asyncio.run(main())
