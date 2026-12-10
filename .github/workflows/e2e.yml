@@ -23,7 +23,8 @@ jobs:
       - run: npm ci
       - run: npm run build
       # браузер — системний Google Chrome раннера (/usr/bin/google-chrome), тож завантажувати браузери Playwright не треба
-      - run: pip install playwright
+      # версія зафіксована, щоб CI не ламався від нового релізу Playwright
+      - run: pip install playwright==1.65.3
       - name: Запустити застосунок
         run: |
           npx vite preview --port 4173 --strictPort &
