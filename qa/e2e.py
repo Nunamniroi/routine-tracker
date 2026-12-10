@@ -458,7 +458,7 @@ async def main():
             for th, (fg, bg) in res.items():
                 (lf, _), (lb, a) = lum(fg), lum(bg)
                 ratios[th] = round((max(lf, lb) + .05) / (min(lf, lb) + .05), 1) if a > .6 else 'прозорий'
-            rec('E-23', 'Кнопка «Додати справу» читабельна в усіх 5 темах (контраст ≥ 4.5)', all(isinstance(r, float) and r >= 4.5 for r in ratios.values()), ratios)
+            rec('E-23', 'Кнопка «Додати справу» читабельна в усіх 6 темах (контраст ≥ 4.5)', all(isinstance(r, float) and r >= 4.5 for r in ratios.values()), ratios)
         await case('E-23', 'Контраст кнопки', e23)
 
         # E-24 Другорядні кнопки читаються: «Скасувати»/«Скинути»/«Зберегти» (неактивна)/«Архівувати справу» — контраст ≥ 4.5 у всіх темах
@@ -495,7 +495,7 @@ async def main():
                 c = await pg.locator('.hf-save').evaluate(css); out['Зберегти (неакт.)'] = contrast(c[0], c[1])
                 res[th] = out; await ctx.close()
             ok = all(isinstance(v, float) and v >= 4.5 for o in res.values() for v in o.values())
-            rec('E-24', 'Другорядні й неактивні кнопки читаються в усіх 5 темах (контраст ≥ 4.5, без прозорості)', ok, res)
+            rec('E-24', 'Другорядні й неактивні кнопки читаються в усіх 6 темах (контраст ≥ 4.5, без прозорості)', ok, res)
             print('E-24', res)
         await case('E-24', 'Контраст кнопок', e24)
 
