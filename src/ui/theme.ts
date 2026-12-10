@@ -2,11 +2,12 @@
 // Ранок і вечір прив'язані до реального сходу й заходу сонця (рахується на телефоні щодня).
 import { KYIV, sunTimes } from './sun'
 
-export type Theme = 'morning' | 'day' | 'noon' | 'evening' | 'night'
+// + «Темна» — повністю чорна, лише ручний вибір (в «Авто» не бере участі).
+export type Theme = 'morning' | 'day' | 'noon' | 'evening' | 'night' | 'dark'
 export type ThemeMode = 'auto' | Theme
 export interface Place { lat: number; lon: number; name: string }
 
-export const THEME_NAMES: [ThemeMode, string][] = [['auto', 'Авто'], ['morning', 'Ранок'], ['day', 'День'], ['noon', 'Обід'], ['evening', 'Вечір'], ['night', 'Ніч']]
+export const THEME_NAMES: [ThemeMode, string][] = [['auto', 'Авто'], ['morning', 'Ранок'], ['day', 'День'], ['noon', 'Обід'], ['evening', 'Вечір'], ['night', 'Ніч'], ['dark', 'Темна']]
 
 const H = 3600000
 /** Межі режимів на конкретну дату:
