@@ -445,7 +445,7 @@ async def main():
         # E-23 Кнопка «Додати справу» читабельна: контраст тексту з фоном ≥ 4.5 у всіх темах
         async def e23():
             res = {}
-            for th in ['morning', 'day', 'noon', 'evening', 'night']:
+            for th in ['morning', 'day', 'noon', 'evening', 'night', 'dark']:
                 ctx, pg = await new(b, 'today', theme=th)
                 c = await pg.locator('.dashed').evaluate("""e => { const s = getComputedStyle(e); return [s.color, s.backgroundColor] }""")
                 res[th] = c; await ctx.close()
@@ -458,7 +458,7 @@ async def main():
             for th, (fg, bg) in res.items():
                 (lf, _), (lb, a) = lum(fg), lum(bg)
                 ratios[th] = round((max(lf, lb) + .05) / (min(lf, lb) + .05), 1) if a > .6 else 'прозорий'
-            rec('E-23', 'Кнопка «Додати справу» читабельна в усіх 5 темах (контраст ≥ 4.5)', all(isinstance(r, float) and r >= 4.5 for r in ratios.values()), ratios)
+            rec('E-23', 'Кнопка «Додати справу» читабельна в усіх 6 темах (контраст ≥ 4.5)', all(isinstance(r, float) and r >= 4.5 for r in ratios.values()), ratios)
         await case('E-23', 'Контраст кнопки', e23)
 
         # E-24 Другорядні кнопки читаються: «Скасувати»/«Скинути»/«Зберегти» (неактивна)/«Архівувати справу» — контраст ≥ 4.5 у всіх темах
@@ -481,7 +481,7 @@ async def main():
                 return round(worst, 1)
             css = "e => { const s = getComputedStyle(e); return [s.color, s.backgroundColor, s.opacity] }"
             res = {}
-            for th in ['morning', 'day', 'noon', 'evening', 'night']:
+            for th in ['morning', 'day', 'noon', 'evening', 'night', 'dark']:
                 ctx, pg = await new(b, 'today', theme=th)
                 await expand(pg)
                 out = {}
@@ -495,7 +495,7 @@ async def main():
                 c = await pg.locator('.hf-save').evaluate(css); out['Зберегти (неакт.)'] = contrast(c[0], c[1])
                 res[th] = out; await ctx.close()
             ok = all(isinstance(v, float) and v >= 4.5 for o in res.values() for v in o.values())
-            rec('E-24', 'Другорядні й неактивні кнопки читаються в усіх 5 темах (контраст ≥ 4.5, без прозорості)', ok, res)
+            rec('E-24', 'Другорядні й неактивні кнопки читаються в усіх 6 темах (контраст ≥ 4.5, без прозорості)', ok, res)
             print('E-24', res)
         await case('E-24', 'Контраст кнопок', e24)
 
@@ -1365,9 +1365,28 @@ async def main():
             rec('E-53', 'Звичка: чисті дні й зриви за обраний місяць; підпис періоду на картці', all(res.values()), [k for k, v in res.items() if not v] + [str(exp)])
         await case('E-53', 'Чисті дні за місяць', e53)
 
+        # E-54 «Темна» тема: вибір у налаштуваннях, чорний фон з малюнками, не з'являється в «Авто»
+        async def e54():
+            res = {}
+            night = datetime.datetime.fromisoformat('2026-12-01T22:00:00+02:00')
+            ctx, pg = await new(b, 'today', clock=night)
+            res['авто вночі — «Ніч», не «Темна»'] = await pg.evaluate('document.documentElement.dataset.theme') == 'night'
+            await pg.locator('.page-head .icon-btn').first.click(); await pg.clock.run_for(500)
+            await pg.locator('.chip', has_text='Темна').click(); await pg.clock.run_for(800)
+            look = "() => [document.documentElement.dataset.theme, getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector('.doodle')).backgroundImage.includes('url('), document.querySelector('meta[name=theme-color]').content]"
+            res['обрано — темна, фон чорний, малюнки є, рядок стану чорний'] = await pg.evaluate(look) == ['dark', 'rgb(0, 0, 0)', True, '#000000']
+            await pg.reload(); await pg.clock.run_for(1500)
+            res['після перезавантаження лишається'] = await pg.evaluate('document.documentElement.dataset.theme') == 'dark'
+            res['збережено в стані'] = (await state(pg))['settings'].get('theme') == 'dark'
+            await ctx.close()
+            rec('E-54', '«Темна» тема: ручний вибір, чорний фон з малюнками, зберігається; в «Авто» не бере участі', all(res.values()), [k for k, v in res.items() if not v])
+        await case('E-54', 'Темна тема', e54)
+
         await b.close()
 
 asyncio.run(main())
 rec('E-99', 'Без помилок у консолі за весь прогін', not ERRS, ERRS[:3])
 json.dump(R, open('/tmp/qa/e2e_results.json', 'w'), ensure_ascii=False, indent=1)
 for c, t, ok, n in R: print(('PASS' if ok else 'FAIL'), c, t, ('' if ok else '| ' + n))
+import sys
+sys.exit(0 if all(ok for _, _, ok, _ in R) else 1)
