@@ -1384,7 +1384,10 @@ async def main():
 
         await b.close()
 
-asyncio.run(main())
+try:
+    asyncio.run(main())
+except Exception as e:  # падіння поза окремим тестом (напр., не запустився браузер) — все одно пишемо результати
+    rec('E-00', 'Прогін завершився без аварії', False, 'CRASH ' + (str(e).splitlines() or [repr(e)])[0])
 rec('E-99', 'Без помилок у консолі за весь прогін', not ERRS, ERRS[:3])
 json.dump(R, open('/tmp/qa/e2e_results.json', 'w'), ensure_ascii=False, indent=1)
 for c, t, ok, n in R: print(('PASS' if ok else 'FAIL'), c, t, ('' if ok else '| ' + n))
