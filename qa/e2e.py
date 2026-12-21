@@ -1382,6 +1382,24 @@ async def main():
             rec('E-54', '«Темна» тема: ручний вибір, чорний фон з малюнками, зберігається; в «Авто» не бере участі', all(res.values()), [k for k, v in res.items() if not v])
         await case('E-54', 'Темна тема', e54)
 
+        # E-55 Пауза: виконаний день зараховується (+1), невиконаний — банер паузи
+        async def e55():
+            res = {}; T = tkey()
+            pause = f"s.pauses = [{{ id: 'p1', from: '{addays(T, -2)}', to: '{T}', reason: 'Відпустка' }}];"
+            ctx, pg = await new(b, 'today', extra=pause)
+            res['пауза без відміток — банер «Пауза»'] = await pg.locator('.banner.pause').count() == 1 and await pg.locator('.banner.ok').count() == 0
+            n0 = int(await pg.locator('.streak-num .big-num').inner_text())
+            await ctx.close()
+            ctx, pg = await new(b, 'today', extra=pause + f" s.days['{T}'] = {{ entries: Object.fromEntries(s.habits.map(h => [h.id, {{ done: true, value: h.kind === 'check' ? undefined : (h.goal ?? 1) }}])) }};")
+            res['виконаний день на паузі — «День зараховано»'] = await pg.locator('.banner.ok').count() + await pg.get_by_text('День зараховано').count() >= 1 and await pg.locator('.banner.pause').count() == 0
+            n1 = int(await pg.locator('.streak-num .big-num').inner_text())
+            res['стрік +1'] = n1 == n0 + 1
+            await pg.locator('.tab', has_text='Статистика').click(); await pg.wait_for_timeout(400); await dismiss(pg)
+            res['у календарі день повний'] = 'full' in (await pg.locator('.cal-cell.today, .cal-cell').filter(has_text=str(int(T[8:]))).first.get_attribute('class'))
+            await ctx.close()
+            rec('E-55', 'Пауза: виконаний день іде в стрік, невиконаний не рахується', all(res.values()), [k for k, v in res.items() if not v] + [f'{n0}->{n1}'])
+        await case('E-55', 'Пауза зараховує виконаний день', e55)
+
         await b.close()
 
 asyncio.run(main())

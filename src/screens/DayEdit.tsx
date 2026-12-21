@@ -86,7 +86,7 @@ export function DayEdit({ dateKey, onClose }: { dateKey: string; onClose: () => 
       <div className="card">
         <div className="muted small">Статус дня</div>
         <div className={'b status-' + after}>{before !== after ? `${ST[before] ?? before} → ${ST[after] ?? after}` : ST[after] ?? after}</div>
-        {isPaused(state, dateKey) && <div className="muted small">День на паузі — не рахується.</div>}
+        {isPaused(state, dateKey) && <div className="muted small">День на паузі: пропуск не рахується, а повний день іде в стрік.</div>}
         {backfill && <div className="muted small">Відлік рутини почнеться з цього дня: невідмічені справи цього дня рахуватимуться як пропуск.</div>}
       </div>
       <div className="sub-head b">Ранок</div>

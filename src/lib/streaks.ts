@@ -72,7 +72,7 @@ export function habitStreak(state: State, h: Habit, today: string): HabitStreak 
   for (let i = 0; i < MAX_BACK; i++) {
     const key = addDays(today, -i)
     if (cmpKey(key, h.createdAt) < 0) break
-    if (isPaused(state, key) || !isScheduled(h, key)) continue
+    if (!isScheduled(h, key) || (isPaused(state, key) && !isDone(state, h.id, key))) continue
     if (isDone(state, h.id, key)) {
       count++
       misses = 0
@@ -103,7 +103,7 @@ function habitRecord(state: State, h: Habit, today: string): number {
   let run = 0
   let misses = 0
   for (let key = h.createdAt; cmpKey(key, today) <= 0; key = addDays(key, 1)) {
-    if (isPaused(state, key) || !isScheduled(h, key)) continue
+    if (!isScheduled(h, key) || (isPaused(state, key) && !isDone(state, h.id, key))) continue
     if (isDone(state, h.id, key)) {
       run++
       misses = 0
@@ -166,6 +166,9 @@ export function habitDots(state: State, h: Habit, today: string, n = 14): Dot[] 
     let dot: Dot
     if (onBreak(h, key) && !isDone(state, h.id, key)) {
       dot = 'break' // перерва справи — не пропуск і не «поза розкладом»
+    } else if (isPaused(state, key) && isDone(state, h.id, key) && isScheduled(h, key) && h.schedule.type !== 'perWeek') {
+      misses = 0
+      dot = 'done' // виконав на паузі — зараховується
     } else if (isPaused(state, key) || !isScheduled(h, key) || h.schedule.type === 'perWeek') {
       dot = isDone(state, h.id, key) ? 'done' : 'off'
     } else if (isDone(state, h.id, key)) {
@@ -288,7 +291,12 @@ export function dayStatus(state: State, key: string, today: string): DayStatus {
   const first = firstDay(state)
   if (!first || cmpKey(key, first) < 0) return 'before'
   if (cmpKey(key, today) > 0) return 'future'
-  if (isPaused(state, key)) return 'paused'
+  // пауза не може зашкодити, але може додати: повний день зараховується, решта — не рахується
+  if (isPaused(state, key)) return dayStatusRaw(state, key, today) === 'full' ? 'full' : 'paused'
+  return dayStatusRaw(state, key, today)
+}
+
+function dayStatusRaw(state: State, key: string, today: string): DayStatus {
   const p = dayParts(state, key)
   const anyDone = p.morningDone + p.eveningDone > 0
   const nothingNeeded = dayNeed(state, key).total === 0

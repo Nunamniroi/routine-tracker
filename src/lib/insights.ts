@@ -34,8 +34,8 @@ export function habitRatio(state: State, h: Habit, from: string, to: string, tod
     let days = 0
     let n = 0
     for (let k = start; cmpKey(k, end) <= 0; k = addDays(k, 1)) {
-      if (isPaused(state, k) || onBreak(h, k)) continue
       const d = isDone(state, h.id, k)
+      if ((isPaused(state, k) && !d) || onBreak(h, k)) continue
       if (d) n++
       if (k !== today || d) days++
     }
@@ -44,7 +44,7 @@ export function habitRatio(state: State, h: Habit, from: string, to: string, tod
   }
   for (let k = start; cmpKey(k, end) <= 0; k = addDays(k, 1)) {
     const st = habitDay(state, h, k, today)
-    if (st === 'done' && isScheduled(h, k) && !isPaused(state, k)) { done++; expected++ }
+    if (st === 'done' && isScheduled(h, k)) { done++; expected++ } // і на паузі: виконав — зараховано
     else if (st === 'missed') expected++
   }
   return { done, expected }
