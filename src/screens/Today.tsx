@@ -303,7 +303,7 @@ export function Today({ onOpen }: { onOpen: (o: Overlay) => void }) {
             <span className="big-num fire">{g.count}</span>
             <span className="muted">{plural(g.count, DAYS)}</span>
           </div>
-          {!paused && g.todayFull && !bannerSlot
+          {g.todayFull && !bannerSlot
             ? <div className="small ok-t b"><Icon name="check" size={13} /> День зараховано · рекорд {g.record}</div>
             : <div className="muted small">Рекорд — {g.record} {plural(g.record, DAYS)}</div>}
         </div>
@@ -313,7 +313,7 @@ export function Today({ onOpen }: { onOpen: (o: Overlay) => void }) {
         </div>
       </div>
 
-      {paused && <div className="banner pause"><Icon name="snow" size={20} /> <div><b>Пауза</b><div className="small">Сьогодні не рахується ні в плюс, ні в мінус</div></div></div>}
+      {paused && !g.todayFull && <div className="banner pause"><Icon name="snow" size={20} /> <div><b>Пауза</b><div className="small">Пропуск сьогодні не рахується. Виконаєш день — стрік +1</div></div></div>}
       {!paused && g.graceWarning && !g.todayFull && (
         <div className="banner grace"><Icon name="heart" size={20} /> <div><b>Вчора неповний день</b><div className="small">Сьогодні потрібен повний — інакше стрік обнулиться</div></div></div>
       )}
@@ -324,7 +324,7 @@ export function Today({ onOpen }: { onOpen: (o: Overlay) => void }) {
         </div></div>
       )}
       {/* «День зараховано» займає місце попереджувального банера, щоб список не стрибав під пальцем */}
-      {!paused && g.todayFull && bannerSlot && <div className="banner ok"><Icon name="check" size={20} /> <div><b>День зараховано</b><div className="small">Стрік +1</div></div></div>}
+      {g.todayFull && (bannerSlot || paused) && <div className="banner ok"><Icon name="check" size={20} /> <div><b>День зараховано</b><div className="small">Стрік +1</div></div></div>}
 
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={onDragStart} onDragOver={onDragOver} onDragEnd={onDragEnd} onDragCancel={() => { setDrag(null); markDragEnd() }}>
         {order.map(r => {

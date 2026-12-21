@@ -220,7 +220,7 @@ export function PauseSheet({ onClose }: { onClose: () => void }) {
   const list = [...state.pauses].sort((a, b) => cmpKey(b.from, a.from)).slice(0, 5)
   return (
     <Sheet open onClose={onClose} title={<><Icon name="snow" size={22} color="var(--pause)" /> Пауза</>}>
-      <p className="muted">Ці дні не рахуються ні в плюс, ні в мінус. У календарі — блакитні. Звички паузу не отримують — лише рутина.</p>
+      <p className="muted">Пропуски в ці дні не рахуються, а повністю виконаний день іде в стрік, як звичайний. У календарі — блакитні. Звички паузу не отримують — лише рутина.</p>
       <Label>Причина</Label>
       <Chips options={['Хвороба', 'Травма', 'Поїздка', 'Інше']} value={reason} onChange={setReason} color="pause" />
       <div className="row gap">
